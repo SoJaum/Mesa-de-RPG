@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mesas de RPG Comissionadas</title>
+  <link rel="stylesheet" href="./css/base.css" />
+  <link rel="stylesheet" href="./css/public.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="container">
+      <nav class="top-nav">
+        <a href="./index.html" class="brand">🎲 Mesas de RPG</a>
+        <a href="./perfil.html" id="nav-perfil" class="btn btn-outline">Minha Conta / Badges</a>
+      </nav>
+
+      <div class="hero-content">
+        <h1>Mesas de RPG Comissionadas</h1>
+        <p>Escolha uma aventura pronta para entrar na fila ou solicite uma campanha sob medida para o seu grupo. Crie sua conta para acumular badges e ganhar sessões grátis!</p>
+        <div class="hero-actions">
+          <a href="#mesas-prontas" class="btn btn-primary">Ver Mesas Prontas</a>
+          <a href="#mesa-custom" class="btn btn-outline">Pedir Mesa Custom</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- MESAS PRONTAS -->
+    <section id="mesas-prontas" class="section">
+      <div class="section-header">
+        <h2>Aventuras Prontas</h2>
+        <div class="filtros">
+          <button class="filtro-btn active" data-filtro="Todos">Todas</button>
+          <button class="filtro-btn" data-filtro="Online">Online</button>
+          <button class="filtro-btn" data-filtro="Presencial">Presencial</button>
+        </div>
+      </div>
+
+      <div id="lista-mesas" class="grid-mesas">
+        <p class="status-msg">Carregando mesas disponíveis...</p>
+      </div>
+    </section>
+
+    <!-- MESA CUSTOM -->
+    <section id="mesa-custom" class="section">
+      <div class="custom-box">
+        <h2>Já tem um grupo? Peça uma Mesa Custom</h2>
+        <p class="status-msg" style="margin-bottom: 20px;">Preencha os detalhes abaixo e entrarei em contato para alinharmos sistema, datas e orçamento.</p>
+
+        <form id="form-custom" class="form-grid">
+          <div class="input-group">
+            <label for="custom-nome">Seu Nome / Apelido *</label>
+            <input type="text" id="custom-nome" required />
+          </div>
+
+          <div class="input-group">
+            <label for="custom-contato">WhatsApp ou Discord *</label>
+            <input type="text" id="custom-contato" required placeholder="Ex: (41) 99999-9999 ou @usuario" />
+          </div>
+
+          <div class="input-group">
+            <label for="custom-sistema">Sistema Desejado *</label>
+            <input type="text" id="custom-sistema" required placeholder="Ex: Ordem Paranormal, D&D 5e..." />
+          </div>
+
+          <div class="input-group">
+            <label for="custom-modalidade">Modalidade *</label>
+            <select id="custom-modalidade" required>
+              <option value="Online">Online</option>
+              <option value="Presencial">Presencial</option>
+            </select>
+          </div>
+
+          <div class="input-group">
+            <label for="custom-jogadores">Quantidade de Jogadores *</label>
+            <input type="number" id="custom-jogadores" min="1" max="10" value="4" required />
+          </div>
+
+          <div class="input-group">
+            <label for="custom-disponibilidade">Dias/Horários de Preferência</label>
+            <input type="text" id="custom-disponibilidade" placeholder="Ex: Sábados à noite" />
+          </div>
+
+          <div class="input-group full-width">
+            <label for="custom-detalhes">Ideia da Campanha / Observações *</label>
+            <textarea id="custom-detalhes" rows="4" required placeholder="One-shot ou campanha longa? Nível de experiência do grupo?"></textarea>
+          </div>
+
+          <div class="full-width">
+            <button type="submit" class="btn btn-primary full-btn" id="btn-enviar-custom">
+              Enviar Pedido de Mesa Custom
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <a href="./admin.html">Área do Mestre</a>
+    </div>
+  </footer>
+
+  <!-- MODAL DE INSCRIÇÃO NA FILA -->
+  <div id="modal-inscricao" class="modal hidden">
+    <div class="modal-content">
+      <button class="modal-close" id="fechar-modal">&times;</button>
+      <h3>Entrar na Fila</h3>
+      <p id="modal-mesa-titulo" class="modal-subtitle"></p>
+
+      <form id="form-inscricao" class="form-stack">
+        <input type="hidden" id="inscricao-mesa-id" />
+        <input type="hidden" id="inscricao-mesa-nome" />
+        <input type="hidden" id="inscricao-mesa-sistema" />
+
+        <div class="input-group">
+          <label for="jogador-nome">Seu Nome / Apelido *</label>
+          <input type="text" id="jogador-nome" required />
+        </div>
+
+        <div class="input-group">
+          <label for="jogador-contato">WhatsApp ou Discord *</label>
+          <input type="text" id="jogador-contato" required placeholder="Para avisarmos quando a mesa fechar" />
+        </div>
+
+        <div class="input-group">
+          <label for="jogador-disponibilidade">Dias e horários livres *</label>
+          <input type="text" id="jogador-disponibilidade" required placeholder="Ex: Terças e quintas após 19h" />
+        </div>
+
+        <div class="input-group">
+          <label for="jogador-obs">Experiência ou Observações</label>
+          <textarea id="jogador-obs" rows="3" placeholder="Já jogou esse sistema antes? Vem com algum amigo?"></textarea>
+        </div>
+
+        <label id="box-usar-credito" class="credito-box hidden">
+          <input type="checkbox" id="usar-credito-gratis" />
+          <span id="texto-usar-credito">Usar 1 sessão grátis nesta mesa</span>
+        </label>
+
+        <button type="submit" class="btn btn-primary full-btn" id="btn-enviar-inscricao">
+          Confirmar Inscrição na Fila
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script type="module" src="./js/pages/home.js"></script>
+</body>
+</html>

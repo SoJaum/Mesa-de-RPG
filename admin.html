@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Painel do Mestre</title>
+  <link rel="stylesheet" href="./css/base.css" />
+  <link rel="stylesheet" href="./css/painel.css" />
+</head>
+<body>
+  <section id="tela-login" class="login-wrapper">
+    <div class="login-box">
+      <h2>Acesso do Mestre</h2>
+      <p>Entre com seu e-mail e senha para gerenciar as mesas.</p>
+
+      <form id="form-login" class="form-stack">
+        <div class="input-group">
+          <label for="login-email">E-mail</label>
+          <input type="email" id="login-email" required />
+        </div>
+        <div class="input-group">
+          <label for="login-senha">Senha</label>
+          <input type="password" id="login-senha" required />
+        </div>
+        <button type="submit" class="btn btn-primary full-btn">Entrar</button>
+      </form>
+      <a href="./index.html" class="voltar-link">← Voltar para o site público</a>
+    </div>
+  </section>
+
+  <div id="painel-admin" class="hidden">
+    <header class="admin-header">
+      <div class="container admin-header-content">
+        <div>
+          <h1>Painel do Mestre</h1>
+          <span id="admin-email-info" class="status-msg"></span>
+        </div>
+        <div class="admin-header-actions">
+          <a href="./index.html" class="btn btn-outline">Ver Site</a>
+          <button id="btn-logout" class="btn btn-primary">Sair</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container section">
+      <div class="admin-tabs">
+        <button class="tab-btn active" data-tab="tab-mesas">Mesas Prontas</button>
+        <button class="tab-btn" data-tab="tab-fila">Fila de Inscrições</button>
+        <button class="tab-btn" data-tab="tab-custom">Pedidos Custom</button>
+        <button class="tab-btn" data-tab="tab-jogadores">Jogadores</button>
+      </div>
+
+      <!-- ABA 1: MESAS -->
+      <section id="tab-mesas" class="tab-content">
+        <div class="custom-box" style="margin-bottom: 32px;">
+          <h2 id="form-mesa-titulo">Adicionar Nova Mesa</h2>
+          <form id="form-mesa" class="form-grid" style="margin-top: 16px;">
+            <input type="hidden" id="mesa-id-edit" />
+
+            <div class="input-group">
+              <label for="mesa-nome">Nome da Aventura *</label>
+              <input type="text" id="mesa-nome" required />
+            </div>
+
+            <div class="input-group">
+              <label for="mesa-sistema">Sistema *</label>
+              <input type="text" id="mesa-sistema" required placeholder="Ex: Ordem Paranormal, D&D 5e..." />
+            </div>
+
+            <div class="input-group">
+              <label for="mesa-modalidade">Modalidade *</label>
+              <select id="mesa-modalidade" required>
+                <option value="Online">Online</option>
+                <option value="Presencial">Presencial</option>
+              </select>
+            </div>
+
+            <div class="input-group">
+              <label for="mesa-nivel">Nível *</label>
+              <input type="text" id="mesa-nivel" required placeholder="Ex: Nível 1, NEX 5%, Iniciantes" />
+            </div>
+
+            <div class="input-group">
+              <label for="mesa-dia">Dia da Semana / Horário *</label>
+              <input type="text" id="mesa-dia" required placeholder="Ex: Sábados às 19h" />
+            </div>
+
+            <div class="input-group">
+              <label for="mesa-valor">Valor por Sessão (R$) *</label>
+              <input type="number" id="mesa-valor" step="0.01" min="0" required />
+            </div>
+
+            <div class="input-group">
+              <label for="mesa-fila">Pessoas na Fila *</label>
+              <input type="number" id="mesa-fila" min="0" value="0" required />
+            </div>
+
+            <div class="input-group">
+              <label for="mesa-fila-max">Limite Máximo da Fila *</label>
+              <input type="number" id="mesa-fila-max" min="1" value="6" required />
+            </div>
+
+            <div class="input-group">
+              <label for="mesa-imagem-arquivo">Imagem de Capa (Arquivo)</label>
+              <input type="file" id="mesa-imagem-arquivo" accept="image/*" />
+              <input type="hidden" id="mesa-imagem-base64" />
+              <img id="preview-imagem" class="hidden" alt="Preview da capa" style="margin-top: 8px; max-height: 120px; border-radius: 6px; object-fit: cover; border: 1px solid var(--border);" />
+            </div>
+
+            <div class="input-group full-width">
+              <label for="mesa-descricao">Sinopse / Descrição</label>
+              <textarea id="mesa-descricao" rows="3"></textarea>
+            </div>
+
+            <div class="full-width admin-form-actions">
+              <button type="submit" class="btn btn-primary">Salvar Mesa</button>
+              <button type="button" class="btn btn-outline hidden" id="btn-cancelar-edit">Cancelar Edição</button>
+            </div>
+          </form>
+        </div>
+
+        <h3 style="margin-bottom: 16px;">Mesas Cadastradas</h3>
+        <div id="admin-lista-mesas" class="admin-list">
+          <p class="status-msg">Carregando...</p>
+        </div>
+      </section>
+
+      <!-- ABA 2: FILA -->
+      <section id="tab-fila" class="tab-content hidden">
+        <div id="admin-lista-fila" class="admin-list">
+          <p class="status-msg">Carregando inscrições...</p>
+        </div>
+      </section>
+
+      <!-- ABA 3: CUSTOM -->
+      <section id="tab-custom" class="tab-content hidden">
+        <div id="admin-lista-custom" class="admin-list">
+          <p class="status-msg">Carregando pedidos...</p>
+        </div>
+      </section>
+
+      <!-- ABA 4: JOGADORES -->
+      <section id="tab-jogadores" class="tab-content hidden">
+        <div id="admin-lista-jogadores" class="admin-list">
+          <p class="status-msg">Carregando contas de jogadores...</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script type="module" src="./js/pages/admin.js"></script>
+</body>
+</html>

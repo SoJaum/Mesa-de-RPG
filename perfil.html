@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minha Conta - Mesas de RPG</title>
+  <link rel="stylesheet" href="./css/base.css" />
+  <link rel="stylesheet" href="./css/painel.css" />
+</head>
+<body>
+  <header class="admin-header">
+    <div class="container admin-header-content">
+      <h1>Perfil do Jogador</h1>
+      <div class="admin-header-actions">
+        <a href="./index.html" class="btn btn-outline">Voltar às Mesas</a>
+        <button id="btn-sair-jogador" class="btn btn-primary hidden">Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container section">
+    <section id="auth-jogador" class="custom-box" style="max-width: 480px; margin: 0 auto;">
+      <div class="admin-tabs">
+        <button class="tab-btn active" id="tab-entrar">Entrar</button>
+        <button class="tab-btn" id="tab-cadastrar">Criar Conta</button>
+      </div>
+
+      <form id="form-auth-jogador" class="form-stack">
+        <div class="input-group hidden" id="grupo-nome">
+          <label for="auth-nome">Nome / Apelido *</label>
+          <input type="text" id="auth-nome" />
+        </div>
+
+        <div class="input-group hidden" id="grupo-contato">
+          <label for="auth-contato">WhatsApp ou Discord *</label>
+          <input type="text" id="auth-contato" placeholder="Para contato das mesas" />
+        </div>
+
+        <div class="input-group">
+          <label for="auth-email">E-mail *</label>
+          <input type="email" id="auth-email" required />
+        </div>
+
+        <div class="input-group">
+          <label for="auth-senha">Senha (mín. 6 caracteres) *</label>
+          <input type="password" id="auth-senha" minlength="6" required />
+        </div>
+
+        <!-- TERMO LGPD (aparece só no Criar Conta) -->
+        <label id="grupo-lgpd" class="hidden" style="display: flex; gap: 8px; align-items: flex-start; font-size: 0.82rem; color: var(--text-muted); cursor: pointer;">
+          <input type="checkbox" id="auth-lgpd" style="margin-top: 3px;" />
+          <span>
+            Concordo com o uso dos meus dados (nome, e-mail e contato) exclusivamente para organização das mesas de RPG, histórico de sessões e benefícios, conforme a <strong>LGPD (Lei nº 13.709/2018)</strong>. Posso solicitar a exclusão da minha conta a qualquer momento.
+          </span>
+        </label>
+
+        <button type="submit" class="btn btn-primary full-btn" id="btn-auth-submit">Entrar</button>
+      </form>
+    </section>
+
+    <section id="dashboard-jogador" class="hidden">
+      <div class="custom-box" style="margin-bottom: 24px;">
+        <h2 id="perfil-nome">Olá!</h2>
+        <p id="perfil-stats" class="status-msg" style="margin-bottom: 16px;"></p>
+
+        <strong id="progresso-texto">Progresso para próxima sessão grátis: 0/5</strong>
+        <div class="progresso-wrapper">
+          <div id="progresso-barra" class="progresso-barra"></div>
+        </div>
+
+        <p id="creditos-disponiveis" style="color: var(--online); font-weight: 700;"></p>
+      </div>
+
+      <div class="custom-box" style="margin-bottom: 24px;">
+        <h3 style="margin-bottom: 12px;">Minhas Badges</h3>
+        <div id="lista-badges" class="badges-grid"></div>
+      </div>
+
+      <div class="custom-box">
+        <h3 style="margin-bottom: 12px;">Histórico de Sessões</h3>
+        <div id="lista-historico" class="admin-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+  <script type="module" src="./js/pages/perfil.js"></script>
+</body>
+</html>
