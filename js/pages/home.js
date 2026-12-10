@@ -16,6 +16,24 @@ import {
 
 let todasAsMesas = [];
 let filtroAtual = "Todos";
+let filtroSistema = "Todos";
+let termoBusca = "";
+
+// Coloque aqui os nomes dos sistemas (em minúsculo) e o caminho da capa na pasta assets/img/
+const CAPAS_SISTEMAS = {
+  "ordem paranormal": "./assets/img/ordem.jpg",
+  "d&d 5e": "./assets/img/dnd.jpg",
+  "cyberpunk red": "./assets/img/cyberpunk.jpg",
+  "mörk borg": "./assets/img/morkborg.jpg"
+};
+
+const listaSistemasEl = document.getElementById("lista-sistemas");
+const inputBusca = document.getElementById("busca-texto");
+
+inputBusca.addEventListener("input", (e) => {
+  termoBusca = e.target.value.trim().toLowerCase();
+  renderizarMesas();
+});
 let usuarioLogado = null;
 let dadosUsuario = null;
 
@@ -46,6 +64,8 @@ async function carregarMesas() {
     const q = query(collection(db, "mesas"), where("ativa", "==", true));
     const snapshot = await getDocs(q);
     todasAsMesas = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+    todasAsMesas = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+    renderizarSistemas();
     renderizarMesas();
   } catch (erro) {
     console.error("Erro ao carregar mesas:", erro);
@@ -53,12 +73,78 @@ async function carregarMesas() {
   }
 }
 
-// Renderiza cards na tela
+function renderizarSistemas() {
+  if (!listaSistemasEl) return;
+
+  // Agrupa os sistemas únicos presentes nas mesas ativas
+  const mapaSistemas = new Map();
+  todasAsMesas.forEach((mesa) => {
+    const nomeOriginal = (mesa.sistema || "Outros").trim();
+    const chave = nomeOriginal.toLowerCase();
+
+    if (!mapaSistemas.has(chave)) {
+      mapaSistemas.set(chave, {
+        nome: nomeOriginal,
+        chave,
+        qtd: 1,
+        capa: CAPAS_SISTEMAS[chave] || mesa.imagem || "https://placehold.co/300x160/1c1c24/9e9eb3?text=RPG"
+      });
+    } else {
+      mapaSistemas.get(chave).qtd += 1;
+    }
+  });
+
+  listaSistemasEl.innerHTML = "";
+
+  // Botão "Todos os Sistemas"
+  const btnTodos = document.createElement("button");
+  btnTodos.className = `card-sistema-btn ${filtroSistema === "Todos" ? "active" : ""}`;
+  btnTodos.innerHTML = `
+    <div class="card-sistema-label">
+      <span>Todos os Sistemas</span>
+      <small>${todasAsMesas.length} mesas</small>
+    </div>
+  `;
+  btnTodos.addEventListener("click", () => {
+    filtroSistema = "Todos";
+    renderizarSistemas();
+    renderizarMesas();
+  });
+  listaSistemasEl.appendChild(btnTodos);
+
+  // Botão com capa para cada sistema
+  mapaSistemas.forEach((sis) => {
+    const btn = document.createElement("button");
+    btn.className = `card-sistema-btn ${filtroSistema === sis.chave ? "active" : ""}`;
+    btn.innerHTML = `
+      <img src="${sis.capa}" alt="${sis.nome}" />
+      <div class="card-sistema-label">
+        <span>${sis.nome}</span>
+        <small>${sis.qtd} ${sis.qtd === 1 ? "mesa" : "mesas"}</small>
+      </div>
+    `;
+    btn.addEventListener("click", () => {
+      filtroSistema = sis.chave;
+      renderizarSistemas();
+      renderizarMesas();
+    });
+    listaSistemasEl.appendChild(btn);
+  });
+}
+
 function renderizarMesas() {
-  const filtradas =
-    filtroAtual === "Todos"
-      ? todasAsMesas
-      : todasAsMesas.filter((m) => m.modalidade.toLowerCase() === filtroAtual.toLowerCase());
+  const filtradas = todasAsMesas.filter((m) => {
+    const bateModalidade =
+      filtroAtual === "Todos" || m.modalidade.toLowerCase() === filtroAtual.toLowerCase();
+    const bateSistema =
+      filtroSistema === "Todos" || (m.sistema || "").trim().toLowerCase() === filtroSistema;
+    const bateBusca =
+      !termoBusca ||
+      (m.nome || "").toLowerCase().includes(termoBusca) ||
+      (m.sistema || "").toLowerCase().includes(termoBusca);
+
+    return bateModalidade && bateSistema && bateBusca;
+  });
 
   listaMesasEl.innerHTML = "";
   if (filtradas.length === 0) {
@@ -83,20 +169,34 @@ function renderizarMesas() {
       <div class="card-body">
         <span class="card-sistema">${mesa.sistema}</span>
         <h3 class="card-titulo">${mesa.nome}</h3>
-        <div class="card-meta">
-          <span><strong>Nível:</strong> ${mesa.nivel || "A definir"}</span>
-          <span><strong>Dia:</strong> ${mesa.diaSemana || "A combinar"}</span>
-          <span><strong>Na fila:</strong> ${qtdFila}${maxFila > 0 ? ` / ${maxFila}` : ""} ${filaLotada ? "(Lotada)" : ""}</span>
+        <div class="preco">${formatarMoeda(mesa.valor)} <span>/ sessão</span></div>
+
+        <!-- COMEÇA MINIMIZADO -->
+        <div class="card-detalhes hidden">
+          <div class="card-meta">
+            <span><strong>Nível:</strong> ${mesa.nivel || "A definir"}</span>
+            <span><strong>Dia:</strong> ${mesa.diaSemana || "A combinar"}</span>
+            <span><strong>Na fila:</strong> ${qtdFila}${maxFila > 0 ? ` / ${maxFila}` : ""} ${filaLotada ? "(Lotada)" : ""}</span>
+          </div>
+          <p class="card-desc">${mesa.descricao || "Sem descrição."}</p>
         </div>
-        <p class="card-desc">${mesa.descricao || ""}</p>
-        <div class="card-footer">
-          <div class="preco">${formatarMoeda(mesa.valor)} <span>/ sessão</span></div>
+
+        <div class="card-actions">
+          <button class="btn btn-outline btn-ver-desc">Ver descrição</button>
           <button class="btn btn-primary btn-entrar-fila" ${filaLotada ? "disabled" : ""}>
             ${filaLotada ? "Fila Lotada" : "Entrar na Fila"}
           </button>
         </div>
       </div>
     `;
+
+    // Botão de expandir / minimizar
+    const btnDesc = card.querySelector(".btn-ver-desc");
+    const boxDetalhes = card.querySelector(".card-detalhes");
+    btnDesc.addEventListener("click", () => {
+      const estaEscondido = boxDetalhes.classList.toggle("hidden");
+      btnDesc.textContent = estaEscondido ? "Ver descrição" : "Minimizar";
+    });
 
     if (!filaLotada) {
       card.querySelector(".btn-entrar-fila").addEventListener("click", () => abrirModal(mesa));
