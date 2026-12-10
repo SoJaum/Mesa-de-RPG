@@ -1,5 +1,6 @@
 import { db, auth } from "../core/firebase-config.js";
 import { mostrarToast, formatarMoeda } from "../core/ui.js";
+import { SISTEMAS, buscarSistema } from "../core/sistemas.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   collection,
@@ -14,36 +15,77 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+// Estado
 let todasAsMesas = [];
 let filtroAtual = "Todos";
 let filtroSistema = "Todos";
 let termoBusca = "";
-
-// Coloque aqui os nomes dos sistemas (em minúsculo) e o caminho da capa na pasta assets/img/
-const CAPAS_SISTEMAS = {
-  "ordem paranormal": "./assets/img/ordem.jpg",
-  "d&d 5e": "./assets/img/dnd.jpg",
-  "cyberpunk red": "./assets/img/cyberpunk.jpg",
-  "mörk borg": "./assets/img/morkborg.jpg"
-};
-
-const listaSistemasEl = document.getElementById("lista-sistemas");
-const inputBusca = document.getElementById("busca-texto");
-
-inputBusca.addEventListener("input", (e) => {
-  termoBusca = e.target.value.trim().toLowerCase();
-  renderizarMesas();
-});
 let usuarioLogado = null;
 let dadosUsuario = null;
 
+// Elementos do DOM
+const marqueeTrackEl = document.getElementById("marquee-track");
+const marqueeDetalheEl = document.getElementById("marquee-detalhe");
+const listaSistemasEl = document.getElementById("lista-sistemas");
+const sistemaDescFiltroEl = document.getElementById("sistema-descricao-filtro");
+const inputBusca = document.getElementById("busca-texto");
 const listaMesasEl = document.getElementById("lista-mesas");
 const navPerfil = document.getElementById("nav-perfil");
 const modal = document.getElementById("modal-inscricao");
 const formInscricao = document.getElementById("form-inscricao");
 const formCustom = document.getElementById("form-custom");
 
-// Checa se o jogador está logado ou entrando como convidado
+// === 1. VITRINE MÓVEL DE SISTEMAS ===
+function renderizarMarquee() {
+  if (!marqueeTrackEl) return;
+  marqueeTrackEl.innerHTML = "";
+
+  for (let i = 0; i < 2; i++) {
+    const grupo = document.createElement("div");
+    grupo.className = "marquee-group";
+    if (i === 1) grupo.setAttribute("aria-hidden", "true");
+
+    SISTEMAS.forEach((sis) => {
+      const card = document.createElement("div");
+      card.className = "sistema-card";
+      card.title = sis.descricao;
+      card.innerHTML = `
+        <img src="${sis.imagem}" alt="${sis.nome}" />
+        <span>${sis.nome}</span>
+      `;
+      card.addEventListener("click", () => abrirDetalheMarquee(sis));
+      grupo.appendChild(card);
+    });
+
+    marqueeTrackEl.appendChild(grupo);
+  }
+}
+
+function abrirDetalheMarquee(sis) {
+  marqueeDetalheEl.innerHTML = `
+    <div class="sistema-info-texto">
+      <h4>${sis.nome}</h4>
+      <p>${sis.descricao}</p>
+    </div>
+    <div class="sistema-info-acoes">
+      <button class="btn btn-primary btn-pedir-sistema">Pedir Mesa Custom</button>
+      <button class="btn btn-outline btn-fechar-info">&times;</button>
+    </div>
+  `;
+
+  marqueeDetalheEl.querySelector(".btn-pedir-sistema").addEventListener("click", () => {
+    document.getElementById("custom-sistema").value = sis.nome;
+    document.getElementById("mesa-custom").scrollIntoView({ behavior: "smooth" });
+  });
+
+  marqueeDetalheEl.querySelector(".btn-fechar-info").addEventListener("click", () => {
+    marqueeDetalheEl.classList.add("hidden");
+  });
+
+  marqueeDetalheEl.classList.remove("hidden");
+}
+
+// === 2. AUTENTICAÇÃO DO JOGADOR ===
 onAuthStateChanged(auth, async (user) => {
   usuarioLogado = user;
   if (user) {
@@ -58,12 +100,11 @@ onAuthStateChanged(auth, async (user) => {
   }
 });
 
-// Carrega mesas ativas do Firestore
+// === 3. CARREGAR MESAS E FILTROS ===
 async function carregarMesas() {
   try {
     const q = query(collection(db, "mesas"), where("ativa", "==", true));
     const snapshot = await getDocs(q);
-    todasAsMesas = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
     todasAsMesas = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
     renderizarSistemas();
     renderizarMesas();
@@ -76,18 +117,18 @@ async function carregarMesas() {
 function renderizarSistemas() {
   if (!listaSistemasEl) return;
 
-  // Agrupa os sistemas únicos presentes nas mesas ativas
   const mapaSistemas = new Map();
   todasAsMesas.forEach((mesa) => {
     const nomeOriginal = (mesa.sistema || "Outros").trim();
     const chave = nomeOriginal.toLowerCase();
 
     if (!mapaSistemas.has(chave)) {
+      const infoSistema = buscarSistema(nomeOriginal);
       mapaSistemas.set(chave, {
         nome: nomeOriginal,
         chave,
         qtd: 1,
-        capa: CAPAS_SISTEMAS[chave] || mesa.imagem || "https://placehold.co/300x160/1c1c24/9e9eb3?text=RPG"
+        capa: infoSistema?.imagem || mesa.imagem || "https://placehold.co/300x160/1c1c24/9e9eb3?text=RPG"
       });
     } else {
       mapaSistemas.get(chave).qtd += 1;
@@ -96,7 +137,6 @@ function renderizarSistemas() {
 
   listaSistemasEl.innerHTML = "";
 
-  // Botão "Todos os Sistemas"
   const btnTodos = document.createElement("button");
   btnTodos.className = `card-sistema-btn ${filtroSistema === "Todos" ? "active" : ""}`;
   btnTodos.innerHTML = `
@@ -112,7 +152,6 @@ function renderizarSistemas() {
   });
   listaSistemasEl.appendChild(btnTodos);
 
-  // Botão com capa para cada sistema
   mapaSistemas.forEach((sis) => {
     const btn = document.createElement("button");
     btn.className = `card-sistema-btn ${filtroSistema === sis.chave ? "active" : ""}`;
@@ -130,6 +169,27 @@ function renderizarSistemas() {
     });
     listaSistemasEl.appendChild(btn);
   });
+
+  // Mostra a descrição do sistema selecionado no filtro
+  if (sistemaDescFiltroEl) {
+    if (filtroSistema !== "Todos") {
+      const info = buscarSistema(filtroSistema);
+      if (info && info.descricao) {
+        sistemaDescFiltroEl.className = "sistema-info-box filtro-box";
+        sistemaDescFiltroEl.innerHTML = `
+          <div class="sistema-info-texto">
+            <h4>${info.nome}</h4>
+            <p>${info.descricao}</p>
+          </div>
+        `;
+        sistemaDescFiltroEl.classList.remove("hidden");
+      } else {
+        sistemaDescFiltroEl.classList.add("hidden");
+      }
+    } else {
+      sistemaDescFiltroEl.classList.add("hidden");
+    }
+  }
 }
 
 function renderizarMesas() {
@@ -171,7 +231,6 @@ function renderizarMesas() {
         <h3 class="card-titulo">${mesa.nome}</h3>
         <div class="preco">${formatarMoeda(mesa.valor)} <span>/ sessão</span></div>
 
-        <!-- COMEÇA MINIMIZADO -->
         <div class="card-detalhes hidden">
           <div class="card-meta">
             <span><strong>Nível:</strong> ${mesa.nivel || "A definir"}</span>
@@ -190,7 +249,6 @@ function renderizarMesas() {
       </div>
     `;
 
-    // Botão de expandir / minimizar
     const btnDesc = card.querySelector(".btn-ver-desc");
     const boxDetalhes = card.querySelector(".card-detalhes");
     btnDesc.addEventListener("click", () => {
@@ -206,7 +264,13 @@ function renderizarMesas() {
   });
 }
 
-// Filtros Online / Presencial
+if (inputBusca) {
+  inputBusca.addEventListener("input", (e) => {
+    termoBusca = e.target.value.trim().toLowerCase();
+    renderizarMesas();
+  });
+}
+
 document.querySelectorAll(".filtro-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".filtro-btn").forEach((b) => b.classList.remove("active"));
@@ -216,7 +280,7 @@ document.querySelectorAll(".filtro-btn").forEach((btn) => {
   });
 });
 
-// Modal de inscrição
+// === 4. MODAL DE INSCRIÇÃO ===
 function abrirModal(mesa) {
   document.getElementById("inscricao-mesa-id").value = mesa.id;
   document.getElementById("inscricao-mesa-nome").value = mesa.nome;
@@ -255,7 +319,6 @@ modal.addEventListener("click", (e) => {
   if (e.target === modal) fecharModal();
 });
 
-// Envio da inscrição na fila
 formInscricao.addEventListener("submit", async (e) => {
   e.preventDefault();
   const btn = document.getElementById("btn-enviar-inscricao");
@@ -265,7 +328,6 @@ formInscricao.addEventListener("submit", async (e) => {
   const mesaId = document.getElementById("inscricao-mesa-id").value;
 
   try {
-    // Atualiza o contador primeiro (se a fila lotou no servidor, já barra aqui)
     await updateDoc(doc(db, "mesas", mesaId), { filaCount: increment(1) });
 
     await addDoc(collection(db, "inscricoes"), {
@@ -295,7 +357,7 @@ formInscricao.addEventListener("submit", async (e) => {
   }
 });
 
-// Envio de pedido de mesa custom
+// === 5. PEDIDO DE MESA CUSTOM ===
 formCustom.addEventListener("submit", async (e) => {
   e.preventDefault();
   const btn = document.getElementById("btn-enviar-custom");
@@ -325,4 +387,6 @@ formCustom.addEventListener("submit", async (e) => {
   }
 });
 
+// Inicialização
+renderizarMarquee();
 carregarMesas();
