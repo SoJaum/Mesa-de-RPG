@@ -50,13 +50,59 @@
       <p class="footer-disclaimer">
         Plataforma de mestres independentes de RPG. Todos os nomes, sistemas e marcas citados pertencem aos seus respectivos criadores e editoras, sem vínculo oficial.
       </p>
-      <div class="footer-links">
-        <a href="./mestre.html?m=jaum">Página do Jaum</a>
-        <span>•</span>
-        <a href="./admin.html">Área do Mestre</a>
+    <div class="footer-links">
+        <button type="button" class="footer-link-btn btn-abrir-termos">Termos de Uso, Reembolso &amp; Segurança</button>
       </div>
     </div>
   </footer>
+  <!-- MODAL DE TERMOS, REGRAS E SEGURANÇA -->
+  <div id="modal-termos" class="modal hidden">
+    <div class="modal-content modal-termos-content">
+      <button class="modal-close" id="fechar-modal-termos">&times;</button>
+      <h3>Termos de Uso, Regras &amp; Segurança</h3>
+      <p class="modal-subtitle">Regras gerais da plataforma de mestres independentes.</p>
+
+      <div class="termos-body">
+        <section>
+          <h4>1. Direitos Autorais e Não Afiliação</h4>
+          <p>Os valores cobrados referem-se exclusivamente ao serviço independente de preparação, organização e narração (mestragem) das sessões de RPG. Esta plataforma não possui vínculo oficial com editoras ou detentores de direitos dos sistemas listados, tampouco comercializa ou distribui livros, PDFs ou materiais protegidos por direitos autorais.</p>
+        </section>
+
+        <section>
+          <h4>2. Pré-Reserva (24h), Pix, Faltas e Reembolsos</h4>
+          <ul>
+            <li><strong>Responsabilidade independente:</strong> Cada Mestre gerencia suas próprias mesas, valores, chave Pix e confirmações de pagamento.</li>
+            <li><strong>Pré-reserva de 24 horas:</strong> Ao enviar sua inscrição, a vaga fica bloqueada temporariamente por <strong>24 horas</strong> enquanto você realiza o pagamento.</li>
+            <li><strong>Confirmação da vaga:</strong> A vaga só é confirmada definitivamente após o pagamento via Pix, envio do comprovante ao Mestre escolhido e validação.</li>
+            <li><strong>Expiração automática:</strong> Se o pagamento não for confirmado em até 24 horas, a pré-reserva é cancelada automaticamente e a vaga volta a ficar disponível.</li>
+            <li><strong>Cancelamento pelo jogador:</strong> Avisos com pelo menos <strong>24h de antecedência</strong> permitem remarcação ou crédito para outra sessão com o mesmo Mestre. Faltas sem aviso prévio não dão direito a reembolso.</li>
+            <li><strong>Cancelamento pelo Mestre:</strong> Caso o Mestre precise cancelar por imprevisto, o jogador pode escolher entre reagendamento ou estorno integral do valor pago.</li>
+            <li><strong>Direito de arrependimento:</strong> Garantido em até 7 dias após o pagamento, desde que a sessão contratada ainda não tenha sido realizada.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h4>3. Conduta e Programa de Fidelidade</h4>
+          <ul>
+            <li><strong>Convivência:</strong> Não são tolerados assédio, discriminação, preconceito ou desrespeito aos participantes. Violações graves resultam em remoção imediata da mesa, sem reembolso da sessão em andamento.</li>
+            <li><strong>Fidelidade por Mestre:</strong> Cada Mestre define suas próprias regras e metas de sessão grátis. Os créditos acumulados são pessoais, intransferíveis e válidos apenas com o Mestre em que foram conquistados.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h4>4. Classificação Etária e Segurança em Mesa</h4>
+          <ul>
+            <li><strong>Idade mínima:</strong> Algumas campanhas abordam terror, violência e temas maduros. Jogadores menores de 18 anos só podem participar mediante <strong>autorização expressa de um responsável legal</strong>.</li>
+            <li><strong>Ferramentas de segurança:</strong> As mesas utilizam ferramentas de segurança (como Linhas e Véus e Cartão X) para garantir um ambiente confortável e respeitoso para todo o grupo.</li>
+          </ul>
+        </section>
+      </div>
+
+      <button type="button" class="btn btn-primary full-btn" id="btn-ok-termos" style="margin-top: 16px;">
+        Entendi
+      </button>
+    </div>
+  </div>
 
   <div id="toast" class="toast hidden"></div>
   <script type="module" src="./js/pages/hub.js"></script>

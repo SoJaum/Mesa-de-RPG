@@ -92,4 +92,23 @@ async function iniciarHub() {
   renderizarMestres();
 }
 
+// === MODAL DE TERMOS ===
+const modalTermos = document.getElementById("modal-termos");
+
+document.querySelectorAll(".btn-abrir-termos").forEach((btn) => {
+  btn.addEventListener("click", () => modalTermos?.classList.remove("hidden"));
+});
+
+if (modalTermos) {
+  document.getElementById("fechar-modal-termos")?.addEventListener("click", () => {
+    modalTermos.classList.add("hidden");
+  });
+  document.getElementById("btn-ok-termos")?.addEventListener("click", () => {
+    modalTermos.classList.add("hidden");
+  });
+  modalTermos.addEventListener("click", (e) => {
+    if (e.target === modalTermos) modalTermos.classList.add("hidden");
+  });
+}
+
 iniciarHub();
