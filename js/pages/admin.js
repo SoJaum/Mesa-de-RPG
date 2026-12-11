@@ -118,6 +118,7 @@ function carregarTudo() {
   carregarFila();
   carregarPedidosCustom();
   carregarJogadores();
+  carregarSistemasAdmin();
 }
 
 // === 1. MESAS ===
@@ -405,4 +406,143 @@ async function carregarJogadores() {
   } catch (erro) {
     console.error("Erro ao carregar jogadores:", erro);
   }
+}
+
+// === 6. GERENCIAR SISTEMAS ===
+const formSistema = document.getElementById("form-sistema");
+const formSistemaTitulo = document.getElementById("form-sistema-titulo");
+const btnCancelarSisEdit = document.getElementById("btn-cancelar-sis-edit");
+const listaSistemasAdminEl = document.getElementById("admin-lista-sistemas");
+
+const inputSisArquivo = document.getElementById("sis-imagem-arquivo");
+const inputSisBase64 = document.getElementById("sis-imagem-base64");
+const previewSisImg = document.getElementById("preview-sis-imagem");
+
+if (inputSisArquivo) {
+  inputSisArquivo.addEventListener("change", async (e) => {
+    const arquivo = e.target.files[0];
+    if (!arquivo) return;
+    try {
+      const base64 = await comprimirImagem(arquivo, 500, 0.75);
+      inputSisBase64.value = base64;
+      previewSisImg.src = base64;
+      previewSisImg.classList.remove("hidden");
+    } catch (erro) {
+      console.error("Erro ao processar capa do sistema:", erro);
+      mostrarToast("Erro ao carregar imagem.", "erro");
+    }
+  });
+}
+
+async function carregarSistemasAdmin() {
+  if (!listaSistemasAdminEl) return;
+  try {
+    const snap = await getDocs(collection(db, "sistemas"));
+    listaSistemasAdminEl.innerHTML = "";
+
+    if (snap.empty) {
+      listaSistemasAdminEl.innerHTML = `<p class="status-msg">Nenhum sistema extra cadastrado pelo painel ainda.</p>`;
+      return;
+    }
+
+    snap.forEach((docSnap) => {
+      const s = { id: docSnap.id, ...docSnap.data() };
+      const item = document.createElement("div");
+      item.className = "admin-card";
+      item.innerHTML = `
+        <div style="display: flex; align-items: center; gap: 14px;">
+          ${s.imagem ? `<img src="${s.imagem}" alt="${s.nome}" style="width: 72px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border);" />` : ""}
+          <div>
+            <strong>${s.nome}</strong>
+            <p class="status-msg">${s.descricao || ""}</p>
+          </div>
+        </div>
+        <div class="admin-card-actions">
+          <button class="btn btn-outline btn-editar-sis">Editar</button>
+          <button class="btn btn-primary btn-excluir-sis">Excluir</button>
+        </div>
+      `;
+
+      item.querySelector(".btn-editar-sis").addEventListener("click", () => preencherEdicaoSistema(s));
+      item.querySelector(".btn-excluir-sis").addEventListener("click", async () => {
+        if (!confirm(`Excluir o sistema "${s.nome}"?`)) return;
+        await deleteDoc(doc(db, "sistemas", s.id));
+        mostrarToast("Sistema excluído.");
+        carregarSistemasAdmin();
+      });
+
+      listaSistemasAdminEl.appendChild(item);
+    });
+  } catch (erro) {
+    console.error("Erro ao carregar sistemas:", erro);
+  }
+}
+
+if (formSistema) {
+  formSistema.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const idEdit = document.getElementById("sistema-id-edit").value;
+    const imagem = inputSisBase64.value;
+
+    if (!imagem) {
+      mostrarToast("Escolha uma imagem de capa para o sistema.", "erro");
+      return;
+    }
+
+    const dados = {
+      nome: document.getElementById("sis-nome").value.trim(),
+      descricao: document.getElementById("sis-descricao").value.trim(),
+      imagem
+    };
+
+    try {
+      if (idEdit) {
+        await updateDoc(doc(db, "sistemas", idEdit), dados);
+        mostrarToast("Sistema atualizado!");
+      } else {
+        await addDoc(collection(db, "sistemas"), {
+          ...dados,
+          criadoEm: serverTimestamp()
+        });
+        mostrarToast("Sistema adicionado!");
+      }
+      resetarFormSistema();
+      carregarSistemasAdmin();
+    } catch (erro) {
+      console.error("Erro ao salvar sistema:", erro);
+      mostrarToast("Erro ao salvar sistema. Verifique as regras do Firestore.", "erro");
+    }
+  });
+}
+
+function preencherEdicaoSistema(s) {
+  document.getElementById("sistema-id-edit").value = s.id;
+  document.getElementById("sis-nome").value = s.nome || "";
+  document.getElementById("sis-descricao").value = s.descricao || "";
+  inputSisArquivo.value = "";
+  inputSisBase64.value = s.imagem || "";
+
+  if (s.imagem) {
+    previewSisImg.src = s.imagem;
+    previewSisImg.classList.remove("hidden");
+  } else {
+    previewSisImg.classList.add("hidden");
+  }
+
+  formSistemaTitulo.textContent = `Editando: ${s.nome}`;
+  btnCancelarSisEdit.classList.remove("hidden");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function resetarFormSistema() {
+  formSistema.reset();
+  document.getElementById("sistema-id-edit").value = "";
+  inputSisBase64.value = "";
+  previewSisImg.classList.add("hidden");
+  formSistemaTitulo.textContent = "Adicionar Novo Sistema";
+  btnCancelarSisEdit.classList.add("hidden");
+}
+
+if (btnCancelarSisEdit) {
+  btnCancelarSisEdit.addEventListener("click", resetarFormSistema);
 }

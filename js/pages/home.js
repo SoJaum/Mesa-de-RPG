@@ -17,6 +17,34 @@ import {
 
 // Estado
 let todasAsMesas = [];
+let todosOsSistemas = [...SISTEMAS];
+
+function buscarSistemaAtivo(nome) {
+  if (!nome) return null;
+  const alvo = nome.trim().toLowerCase();
+  return todosOsSistemas.find((s) => s.nome.toLowerCase() === alvo) || null;
+}
+
+async function carregarSistemasBanco() {
+  try {
+    const snap = await getDocs(collection(db, "sistemas"));
+    const mapa = new Map();
+
+    // Carrega primeiro os padrões do sistemas.js
+    SISTEMAS.forEach((s) => mapa.set(s.nome.toLowerCase(), s));
+
+    // Adiciona ou sobrescreve com os cadastrados no painel admin
+    snap.forEach((docSnap) => {
+      const s = docSnap.data();
+      if (s.nome) mapa.set(s.nome.trim().toLowerCase(), s);
+    });
+
+    todosOsSistemas = Array.from(mapa.values());
+  } catch (erro) {
+    console.error("Erro ao carregar sistemas do banco:", erro);
+  }
+  renderizarMarquee();
+}
 let filtroAtual = "Todos";
 let filtroSistema = "Todos";
 let termoBusca = "";
@@ -45,7 +73,7 @@ function renderizarMarquee() {
     grupo.className = "marquee-group";
     if (i === 1) grupo.setAttribute("aria-hidden", "true");
 
-    SISTEMAS.forEach((sis) => {
+    todosOsSistemas.forEach((sis) => {
       const card = document.createElement("div");
       card.className = "sistema-card";
       card.title = sis.descricao;
@@ -123,7 +151,7 @@ function renderizarSistemas() {
     const chave = nomeOriginal.toLowerCase();
 
     if (!mapaSistemas.has(chave)) {
-      const infoSistema = buscarSistema(nomeOriginal);
+      const infoSistema = buscarSistemaAtivo(nomeOriginal);
       mapaSistemas.set(chave, {
         nome: nomeOriginal,
         chave,
@@ -173,7 +201,7 @@ function renderizarSistemas() {
   // Mostra a descrição do sistema selecionado no filtro
   if (sistemaDescFiltroEl) {
     if (filtroSistema !== "Todos") {
-      const info = buscarSistema(filtroSistema);
+      const info = buscarSistemaAtivo(filtroSistema);
       if (info && info.descricao) {
         sistemaDescFiltroEl.className = "sistema-info-box filtro-box";
         sistemaDescFiltroEl.innerHTML = `
@@ -387,6 +415,9 @@ formCustom.addEventListener("submit", async (e) => {
   }
 });
 
-// Inicialização
-renderizarMarquee();
-carregarMesas();
+async function iniciarHome() {
+  await carregarSistemasBanco();
+  await carregarMesas();
+}
+
+iniciarHome();

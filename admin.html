@@ -44,6 +44,7 @@
 
     <main class="container section">
       <div class="admin-tabs">
+        <button class="tab-btn" data-tab="tab-sistemas">Sistemas</button>
         <button class="tab-btn active" data-tab="tab-mesas">Mesas Prontas</button>
         <button class="tab-btn" data-tab="tab-fila">Fila de Inscrições</button>
         <button class="tab-btn" data-tab="tab-custom">Pedidos Custom</button>
@@ -143,6 +144,43 @@
       <section id="tab-jogadores" class="tab-content hidden">
         <div id="admin-lista-jogadores" class="admin-list">
           <p class="status-msg">Carregando contas de jogadores...</p>
+        </div>
+      </section>
+
+      <!-- ABA 5: SISTEMAS -->
+      <section id="tab-sistemas" class="tab-content hidden">
+        <div class="custom-box" style="margin-bottom: 32px;">
+          <h2 id="form-sistema-titulo">Adicionar Novo Sistema</h2>
+          <form id="form-sistema" class="form-grid" style="margin-top: 16px;">
+            <input type="hidden" id="sistema-id-edit" />
+
+            <div class="input-group">
+              <label for="sis-nome">Nome do Sistema *</label>
+              <input type="text" id="sis-nome" required placeholder="Ex: Daggerheart, Chamado de Cthulhu..." />
+            </div>
+
+            <div class="input-group">
+              <label for="sis-imagem-arquivo">Capa do Sistema (Arquivo) *</label>
+              <input type="file" id="sis-imagem-arquivo" accept="image/*" />
+              <input type="hidden" id="sis-imagem-base64" />
+              <img id="preview-sis-imagem" class="hidden" alt="Preview" style="margin-top: 8px; max-height: 100px; border-radius: 6px; object-fit: cover; border: 1px solid var(--border);" />
+            </div>
+
+            <div class="input-group full-width">
+              <label for="sis-descricao">Pequena Descrição *</label>
+              <textarea id="sis-descricao" rows="2" required placeholder="Resumo curto do estilo e proposta do sistema..."></textarea>
+            </div>
+
+            <div class="full-width admin-form-actions">
+              <button type="submit" class="btn btn-primary">Salvar Sistema</button>
+              <button type="button" class="btn btn-outline hidden" id="btn-cancelar-sis-edit">Cancelar Edição</button>
+            </div>
+          </form>
+        </div>
+
+        <h3 style="margin-bottom: 16px;">Sistemas Adicionados pelo Painel</h3>
+        <div id="admin-lista-sistemas" class="admin-list">
+          <p class="status-msg">Carregando sistemas...</p>
         </div>
       </section>
     </main>
