@@ -1,6 +1,6 @@
 import { db, auth } from "../core/firebase-config.js";
 import { mostrarToast, formatarMoeda } from "../core/ui.js";
-import { SISTEMAS, buscarSistema } from "../core/sistemas.js";
+import { SISTEMAS } from "../core/sistemas.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   collection,
@@ -18,6 +18,23 @@ import {
 // Estado
 let todasAsMesas = [];
 let todosOsSistemas = [...SISTEMAS];
+let filtroAtual = "Todos";
+let filtroSistema = "Todos";
+let termoBusca = "";
+let usuarioLogado = null;
+let dadosUsuario = null;
+
+// Elementos do DOM
+const marqueeTrackEl = document.getElementById("marquee-track");
+const marqueeDetalheEl = document.getElementById("marquee-detalhe");
+const listaSistemasEl = document.getElementById("lista-sistemas");
+const sistemaDescFiltroEl = document.getElementById("sistema-descricao-filtro");
+const inputBusca = document.getElementById("busca-texto");
+const listaMesasEl = document.getElementById("lista-mesas");
+const navPerfil = document.getElementById("nav-perfil");
+const modal = document.getElementById("modal-inscricao");
+const formInscricao = document.getElementById("form-inscricao");
+const formCustom = document.getElementById("form-custom");
 
 function buscarSistemaAtivo(nome) {
   if (!nome) return null;
@@ -45,29 +62,18 @@ async function carregarSistemasBanco() {
   }
   renderizarMarquee();
 }
-let filtroAtual = "Todos";
-let filtroSistema = "Todos";
-let termoBusca = "";
-let usuarioLogado = null;
-let dadosUsuario = null;
-
-// Elementos do DOM
-const marqueeTrackEl = document.getElementById("marquee-track");
-const marqueeDetalheEl = document.getElementById("marquee-detalhe");
-const listaSistemasEl = document.getElementById("lista-sistemas");
-const sistemaDescFiltroEl = document.getElementById("sistema-descricao-filtro");
-const inputBusca = document.getElementById("busca-texto");
-const listaMesasEl = document.getElementById("lista-mesas");
-const navPerfil = document.getElementById("nav-perfil");
-const modal = document.getElementById("modal-inscricao");
-const formInscricao = document.getElementById("form-inscricao");
-const formCustom = document.getElementById("form-custom");
 
 // === 1. VITRINE MÓVEL DE SISTEMAS ===
 function renderizarMarquee() {
   if (!marqueeTrackEl) return;
-  marqueeTrackEl.innerHTML = "";
 
+  const contadorEl = document.getElementById("contador-sistemas");
+  if (contadorEl) {
+    const total = todosOsSistemas.length;
+    contadorEl.innerHTML = `<strong>${total}</strong> ${total === 1 ? "sistema disponível" : "sistemas disponíveis"} para jogar`;
+  }
+
+  marqueeTrackEl.innerHTML = "";
   for (let i = 0; i < 2; i++) {
     const grupo = document.createElement("div");
     grupo.className = "marquee-group";
@@ -245,6 +251,13 @@ function renderizarMesas() {
     card.className = "card-mesa";
 
     const badgeClasse = mesa.modalidade.toLowerCase() === "online" ? "online" : "presencial";
+    const duracaoTexto = mesa.duracao || "";
+    const duracaoClasse = duracaoTexto.toLowerCase().includes("longa")
+      ? "longa"
+      : duracaoTexto.toLowerCase().includes("curta")
+      ? "curta"
+      : "oneshot";
+
     const qtdFila = mesa.filaCount || 0;
     const maxFila = mesa.filaMax || 0;
     const filaLotada = maxFila > 0 && qtdFila >= maxFila;
@@ -252,6 +265,7 @@ function renderizarMesas() {
     card.innerHTML = `
       <div class="card-img-wrapper">
         <img src="${mesa.imagem || "https://placehold.co/600x400/1c1c24/9e9eb3?text=RPG"}" alt="${mesa.nome}" />
+        ${duracaoTexto ? `<span class="badge-duracao ${duracaoClasse}">${duracaoTexto}</span>` : ""}
         <span class="badge ${badgeClasse}">${mesa.modalidade}</span>
       </div>
       <div class="card-body">

@@ -139,6 +139,7 @@ async function carregarMesasAdmin() {
         <div>
           <strong>${m.nome}</strong>
           <span class="badge-mini">${m.sistema} • ${m.modalidade}</span>
+          ${m.duracao ? `<span class="badge-mini">${m.duracao}</span>` : ""}
           <span class="badge-mini">${m.ativa ? "Visível" : "Oculta"}</span>
           <p class="status-msg">
             Nível: ${m.nivel || "-"} | Dia: ${m.diaSemana || "-"} |
@@ -179,6 +180,7 @@ formMesa.addEventListener("submit", async (e) => {
     nome: document.getElementById("mesa-nome").value.trim(),
     sistema: document.getElementById("mesa-sistema").value.trim(),
     modalidade: document.getElementById("mesa-modalidade").value,
+    duracao: document.getElementById("mesa-duracao").value,
     nivel: document.getElementById("mesa-nivel").value.trim(),
     diaSemana: document.getElementById("mesa-dia").value.trim(),
     valor: Number(document.getElementById("mesa-valor").value),
@@ -213,6 +215,7 @@ function preencherEdicao(m) {
   document.getElementById("mesa-nome").value = m.nome || "";
   document.getElementById("mesa-sistema").value = m.sistema || "";
   document.getElementById("mesa-modalidade").value = m.modalidade || "Online";
+  document.getElementById("mesa-duracao").value = m.duracao || "One-shot";
   document.getElementById("mesa-nivel").value = m.nivel || "";
   document.getElementById("mesa-dia").value = m.diaSemana || "";
   document.getElementById("mesa-valor").value = m.valor ?? 0;

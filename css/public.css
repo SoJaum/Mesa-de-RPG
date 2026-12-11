@@ -42,9 +42,23 @@
   flex-wrap: wrap;
 }
 
+.marquee-header {
+  margin-top: 40px;
+  text-align: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.marquee-header strong {
+  color: var(--accent-hover);
+}
+
 /* Vitrine Móvel (Marquee) com Imagens */
 .marquee-container {
-  margin-top: 40px;
+  margin-top: 12px;
   overflow: hidden;
   width: 100%;
   mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
@@ -470,3 +484,22 @@
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+.badge-duracao {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #fff;
+  background: rgba(18, 18, 22, 0.85);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(4px);
+}
+
+.badge-duracao.oneshot { border-color: #3b82f6; color: #93c5fd; }
+.badge-duracao.curta   { border-color: #a855f7; color: #d8b4fe; }
+.badge-duracao.longa   { border-color: #e04657; color: #fca5a5; }
