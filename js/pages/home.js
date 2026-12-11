@@ -579,6 +579,33 @@ if (modalTermos) {
   });
 }
 
+// === 7. MODAL DE REDES & LINKS ===
+const modalRedes = document.getElementById("modal-redes");
+
+document.querySelectorAll(".btn-abrir-redes").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (modalRedes) modalRedes.classList.remove("hidden");
+  });
+});
+
+if (modalRedes) {
+  document.getElementById("fechar-modal-redes")?.addEventListener("click", () => {
+    modalRedes.classList.add("hidden");
+  });
+  modalRedes.addEventListener("click", (e) => {
+    if (e.target === modalRedes) modalRedes.classList.add("hidden");
+  });
+}
+
+document.getElementById("btn-copiar-discord")?.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText("@turtlef14");
+    mostrarToast("Discord (@turtlef14) copiado!");
+  } catch {
+    mostrarToast("Discord: @turtlef14");
+  }
+});
+
 async function iniciarHome() {
   await carregarSistemasBanco();
   await carregarMesas();
