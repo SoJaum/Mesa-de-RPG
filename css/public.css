@@ -835,3 +835,86 @@
 
 .rede-discord:hover { border-color: #5865f2; border-left-color: #5865f2; }
 .rede-discord .rede-icon { color: #8ea1ff; }
+
+/* === 1. SCROLLBAR ESCURA NA LISTA DE SISTEMAS === */
+.grid-sistemas {
+  padding-bottom: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.grid-sistemas::-webkit-scrollbar {
+  height: 6px;
+}
+
+.grid-sistemas::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 999px;
+}
+
+.grid-sistemas::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+
+.grid-sistemas::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+
+/* === 2. MENU RESPONSIVO NO CELULAR === */
+@media (max-width: 768px) {
+  .top-nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .top-nav .brand {
+    white-space: nowrap;
+    font-size: 1rem;
+  }
+
+  #nav-perfil {
+    white-space: nowrap;
+    font-size: 0.8rem;
+    padding: 7px 11px;
+  }
+
+  .nav-links {
+    order: 3;
+    width: 100%;
+    justify-content: space-around;
+    gap: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  .nav-link {
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
+}
+
+.modal {
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.modal-content {
+  max-height: 90vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.modal-content::-webkit-scrollbar {
+  width: 6px;
+}
+
+.modal-content::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}

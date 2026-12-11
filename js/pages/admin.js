@@ -353,8 +353,9 @@ async function carregarFila() {
       item.innerHTML = `
         <div>
           <strong>${i.jogadorNome}</strong> → <span class="badge-mini">${i.mesaNome}</span>
+          ${(i.qtdVagas || 1) > 1 ? `<span class="badge-mini" style="color: var(--accent-hover);">${i.qtdVagas} vagas</span>` : ""}
           ${statusBadge}
-          <span class="badge-mini">${i.ehConvidado ? "Convidado" : "Conta Registrada"}</span>
+          <span class="badge-mini">${formatarMoeda(i.valor || 0)}</span>
           ${i.usarCreditoGratis ? `<span class="badge-mini" style="color: var(--online);">Sessão Grátis</span>` : ""}
           <p class="status-msg">Contato: ${i.contato} | Disponibilidade: ${i.disponibilidade}</p>
           ${i.observacoes ? `<p class="status-msg">Obs: ${i.observacoes}</p>` : ""}
@@ -378,14 +379,15 @@ async function carregarFila() {
 
           const hoje = new Date();
           const mesAno = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
-          const valorFinal = i.usarCreditoGratis ? 0 : Number(i.valor || 0);
+          const qtdVagas = Number(i.qtdVagas || 1);
+          const valorFinal = i.usarCreditoGratis && qtdVagas === 1 ? 0 : Number(i.valor || 0);
 
           await addDoc(collection(db, "financeiro"), {
-            jogadorNome: i.jogadorNome,
+            jogadorNome: qtdVagas > 1 ? `${i.jogadorNome} (${qtdVagas} vagas)` : i.jogadorNome,
             mesaNome: i.mesaNome,
             sistema: i.mesaSistema || "RPG",
             valor: valorFinal,
-            tipo: i.usarCreditoGratis ? "Sessão Grátis" : "Pix",
+            tipo: valorFinal === 0 ? "Sessão Grátis" : "Pix",
             dataFormatada: hoje.toLocaleDateString("pt-BR"),
             mesAno,
             criadoEm: serverTimestamp()

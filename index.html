@@ -177,6 +177,12 @@
         </div>
 
         <div class="input-group">
+          <label for="jogador-qtd-vagas">Quantidade de Vagas *</label>
+          <input type="number" id="jogador-qtd-vagas" min="1" max="10" value="1" required />
+          <small id="info-vagas-restantes" class="status-msg"></small>
+        </div>
+
+        <div class="input-group">
           <label for="jogador-disponibilidade">Dias e horários livres *</label>
           <input type="text" id="jogador-disponibilidade" required placeholder="Ex: Terças e quintas após 19h" />
         </div>
@@ -198,6 +204,11 @@
             <button type="button" class="link-inline btn-abrir-termos">Termos de Uso, Reembolso e Regras de Conduta</button>.
           </span>
         </label>
+
+        <div id="inscricao-resumo-valor" class="pix-valor-info" style="background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; text-align: center;">
+          Total: <strong id="inscricao-total-texto">R$ 0,00</strong>
+          <small id="inscricao-detalhe-calculo" class="status-msg" style="display: block; margin-top: 2px;"></small>
+        </div>
 
         <button type="submit" class="btn btn-primary full-btn" id="btn-enviar-inscricao">
           Confirmar Inscrição na Fila

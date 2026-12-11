@@ -207,7 +207,9 @@ async function carregarMesas() {
 
     todasAsMesas = snapMesas.docs.map((d) => {
       const data = d.data();
-      const ocupadas = reservasAtivas.filter((r) => r.mesaId === d.id).length;
+      const ocupadas = reservasAtivas
+        .filter((r) => r.mesaId === d.id)
+        .reduce((acc, r) => acc + Number(r.qtdVagas || 1), 0);
       return { id: d.id, ...data, filaCount: ocupadas };
     });
 
@@ -422,8 +424,59 @@ function abrirModal(mesa) {
     boxCredito.classList.add("hidden");
   }
 
+  const inputQtd = document.getElementById("jogador-qtd-vagas");
+  const infoRestantes = document.getElementById("info-vagas-restantes");
+  const vagasRestantes = mesa.filaMax > 0 ? Math.max(1, mesa.filaMax - (mesa.filaCount || 0)) : 10;
+
+  if (inputQtd) {
+    inputQtd.value = 1;
+    inputQtd.max = vagasRestantes;
+  }
+  if (infoRestantes) {
+    infoRestantes.textContent =
+      mesa.filaMax > 0
+        ? `Restam ${vagasRestantes} ${vagasRestantes === 1 ? "vaga disponível" : "vagas disponíveis"} nesta mesa.`
+        : "Você pode inscrever amigos junto com você.";
+  }
+
+  atualizarResumoValorInscricao();
+
   modal.classList.remove("hidden");
 }
+
+function calcularTotalInscricao() {
+  const inputQtd = document.getElementById("jogador-qtd-vagas");
+  const checkCredito = document.getElementById("usar-credito-gratis");
+
+  const qtd = Math.max(1, Number(inputQtd?.value) || 1);
+  const valorUnitario = Number(mesaSelecionadaAtual?.valor || 0);
+  const usarCredito = Boolean(checkCredito?.checked);
+
+  const vagasPagantes = usarCredito ? Math.max(0, qtd - 1) : qtd;
+  const valorTotal = vagasPagantes * valorUnitario;
+
+  return { qtd, valorUnitario, usarCredito, vagasPagantes, valorTotal };
+}
+
+function atualizarResumoValorInscricao() {
+  const { qtd, valorUnitario, usarCredito, vagasPagantes, valorTotal } = calcularTotalInscricao();
+  const totalEl = document.getElementById("inscricao-total-texto");
+  const detalheEl = document.getElementById("inscricao-detalhe-calculo");
+
+  if (totalEl) totalEl.textContent = formatarMoeda(valorTotal);
+  if (detalheEl) {
+    if (usarCredito && qtd === 1) {
+      detalheEl.textContent = "1 vaga coberta pela sua sessão grátis";
+    } else if (usarCredito && qtd > 1) {
+      detalheEl.textContent = `${vagasPagantes}x ${formatarMoeda(valorUnitario)} + 1 sessão grátis`;
+    } else {
+      detalheEl.textContent = `${qtd} ${qtd === 1 ? "vaga" : "vagas"} × ${formatarMoeda(valorUnitario)}`;
+    }
+  }
+}
+
+document.getElementById("jogador-qtd-vagas")?.addEventListener("input", atualizarResumoValorInscricao);
+document.getElementById("usar-credito-gratis")?.addEventListener("change", atualizarResumoValorInscricao);
 
 function fecharModal() {
   modal.classList.add("hidden");
@@ -445,25 +498,34 @@ formInscricao.addEventListener("submit", async (e) => {
 
   const mesaId = document.getElementById("inscricao-mesa-id").value;
 
-  try {
-    const usarCredito = document.getElementById("usar-credito-gratis").checked;
+try {
+    const { qtd, usarCredito, valorTotal } = calcularTotalInscricao();
+    const maxPermitido = Number(document.getElementById("jogador-qtd-vagas")?.max) || 10;
+
+    if (qtd > maxPermitido) {
+      mostrarToast(`Só restam ${maxPermitido} vaga(s) disponíveis nesta mesa.`, "erro");
+      return;
+    }
+
     const expiraEm = Date.now() + TEMPO_RESERVA_MS;
     const nomeJogador = document.getElementById("jogador-nome").value.trim();
 
-    // 1. Cria a reserva pública (sem dados pessoais) que trava a vaga por 24h
+    // 1. Reserva pública com a quantidade de vagas bloqueadas por 24h
     const reservaRef = await addDoc(collection(db, "reservas"), {
       mesaId,
+      qtdVagas: qtd,
       status: "pendente",
       expiraEm
     });
 
-    // 2. Cria a inscrição completa para o Mestre
+    // 2. Inscrição completa com o valor total calculado
     await addDoc(collection(db, "inscricoes"), {
       mesaId,
       reservaId: reservaRef.id,
       mesaNome: document.getElementById("inscricao-mesa-nome").value,
       mesaSistema: document.getElementById("inscricao-mesa-sistema").value,
-      valor: mesaSelecionadaAtual?.valor || 0,
+      qtdVagas: qtd,
+      valor: valorTotal,
       userId: usuarioLogado ? usuarioLogado.uid : null,
       ehConvidado: !usuarioLogado,
       usarCreditoGratis: usarCredito,
@@ -479,13 +541,15 @@ formInscricao.addEventListener("submit", async (e) => {
 
     carregarMesas();
 
-    if (usarCredito) {
+    // Se o total zerou (ex: 1 vaga usando crédito grátis), não precisa de Pix
+    if (valorTotal === 0) {
       mostrarToast("Vaga reservada com sessão grátis! Aguarde a confirmação do Mestre.");
       fecharModal();
     } else {
       const nomeMesa = mesaSelecionadaAtual?.nome || "Mesa de RPG";
+      const textoVagas = qtd > 1 ? ` (${qtd} vagas)` : "";
       const msgWpp = encodeURIComponent(
-        `Olá! Acabei de fazer o Pix para a mesa "${nomeMesa}" (Jogador: ${nomeJogador}). Segue o comprovante:`
+        `Olá! Acabei de fazer o Pix de ${formatarMoeda(valorTotal)} para a mesa "${nomeMesa}"${textoVagas} (Responsável: ${nomeJogador}). Segue o comprovante:`
       );
 
       const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -498,12 +562,12 @@ formInscricao.addEventListener("submit", async (e) => {
         btnWpp.href = `${baseUrlWpp}?phone=${SEU_WHATSAPP}&text=${msgWpp}`;
       }
 
-      document.getElementById("pix-valor-texto").textContent = formatarMoeda(mesaSelecionadaAtual?.valor || 0);
+      document.getElementById("pix-valor-texto").textContent = formatarMoeda(valorTotal);
       document.getElementById("pix-chave-input").value = CHAVE_PIX;
 
       formInscricao.classList.add("hidden");
       document.getElementById("etapa-pix").classList.remove("hidden");
-      mostrarToast("Vaga pré-reservada por 24h! Faça o Pix para confirmar.");
+      mostrarToast(`Pré-reserva de ${qtd} ${qtd === 1 ? "vaga" : "vagas"} feita por 24h! Faça o Pix para confirmar.`);
     }
   } catch (erro) {
     console.error("Erro na inscrição:", erro);
