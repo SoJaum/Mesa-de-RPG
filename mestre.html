@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mesas de RPG Comissionadas</title>
+  <link rel="stylesheet" href="./css/base.css" />
+  <link rel="stylesheet" href="./css/public.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="container">
+      <nav class="top-nav">
+        <a href="./index.html" class="brand" id="mestre-brand">← <span>Mestres</span></a>
+
+        <div class="nav-links">
+          <a href="#mesas-prontas" class="nav-link">Aventuras</a>
+          <a href="#mesa-custom" class="nav-link">Mesa Custom</a>
+          <button type="button" class="nav-link nav-link-btn btn-abrir-redes">Redes &amp; Links</button>
+        </div>
+
+        <a href="./perfil.html" id="nav-perfil" class="btn btn-outline">Minha Conta / Badges</a>
+      </nav>  
+
+      <div class="hero-content">
+        <span id="mestre-eyebrow" class="hero-eyebrow">✦ Mestragem Profissional • Online &amp; Presencial</span>
+        <h1 id="mestre-titulo">Mesas de RPG Comissionadas</h1>
+        <p id="mestre-subtitulo">Carregando perfil do mestre...</p>
+        <div class="hero-actions">
+          <a href="#mesas-prontas" class="btn btn-primary">Ver Mesas Prontas</a>
+          <a href="#mesa-custom" class="btn btn-outline">Pedir Mesa Custom</a>
+        </div>
+
+        <!-- BADGES DO JOGADOR LOGADO -->
+        <div id="home-badges-bar" class="home-badges-bar hidden"></div>
+        <div id="home-badge-detalhe" class="sistema-info-box hidden"></div>
+      </div>
+    </div>
+    <!-- CONTADOR DE SISTEMAS -->
+    <div class="marquee-header">
+      <span id="contador-sistemas">Carregando sistemas...</span>
+    </div>
+
+    <!-- VITRINE MÓVEL GERADA AUTOMATICAMENTE (LARGURA TOTAL) -->
+    <div class="marquee-container">
+      <div id="marquee-track" class="marquee-track"></div>
+    </div>
+
+    <!-- CAIXA DE DESCRIÇÃO AO CLICAR EM UM SISTEMA NA VITRINE -->
+    <div class="container">
+      <div id="marquee-detalhe" class="sistema-info-box hidden"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- MESAS PRONTAS -->
+    <section id="mesas-prontas" class="section">
+      <div class="section-header">
+        <h2>Aventuras Prontas</h2>
+        <div class="filtros">
+          <button class="filtro-btn active" data-filtro="Todos">Todas</button>
+          <button class="filtro-btn" data-filtro="Online">Online</button>
+          <button class="filtro-btn" data-filtro="Presencial">Presencial</button>
+        </div>
+      </div>
+
+      <!-- FILTRO VISUAL POR SISTEMA + BUSCA -->
+      <div class="busca-sistema-bar">
+        <input type="text" id="busca-texto" placeholder="Buscar por aventura ou sistema..." />
+      </div>
+      <div id="lista-sistemas" class="grid-sistemas"></div>
+      <div id="sistema-descricao-filtro" class="sistema-info-box hidden"></div>
+
+      <div id="lista-mesas" class="grid-mesas">
+        <p class="status-msg">Carregando mesas disponíveis...</p>
+      </div>
+    </section>
+
+    <!-- MESA CUSTOM -->
+    <section id="mesa-custom" class="section">
+      <div class="custom-box">
+        <h2>Já tem um grupo? Peça uma Mesa Custom</h2>
+        <p class="status-msg" style="margin-bottom: 20px;">Preencha os detalhes abaixo e entrarei em contato para alinharmos sistema, datas e orçamento.</p>
+
+        <form id="form-custom" class="form-grid">
+          <div class="input-group">
+            <label for="custom-nome">Seu Nome / Apelido *</label>
+            <input type="text" id="custom-nome" required />
+          </div>
+
+          <div class="input-group">
+            <label for="custom-contato">WhatsApp ou Discord *</label>
+            <input type="text" id="custom-contato" required placeholder="Ex: (41) 99999-9999 ou @usuario" />
+          </div>
+
+          <div class="input-group">
+            <label for="custom-sistema">Sistema Desejado *</label>
+            <input type="text" id="custom-sistema" required placeholder="Ex: Ordem Paranormal, D&D 5e..." />
+          </div>
+
+          <div class="input-group">
+            <label for="custom-modalidade">Modalidade *</label>
+            <select id="custom-modalidade" required>
+              <option value="Online">Online</option>
+              <option value="Presencial">Presencial</option>
+            </select>
+          </div>
+
+          <div class="input-group">
+            <label for="custom-jogadores">Quantidade de Jogadores *</label>
+            <input type="number" id="custom-jogadores" min="1" max="10" value="4" required />
+          </div>
+
+          <div class="input-group">
+            <label for="custom-disponibilidade">Dias/Horários de Preferência</label>
+            <input type="text" id="custom-disponibilidade" placeholder="Ex: Sábados à noite" />
+          </div>
+
+          <div class="input-group full-width">
+            <label for="custom-detalhes">Ideia da Campanha / Observações *</label>
+            <textarea id="custom-detalhes" rows="4" required placeholder="One-shot ou campanha longa? Nível de experiência do grupo?"></textarea>
+          </div>
+
+          <div class="full-width">
+            <label class="termos-check-box">
+              <input type="checkbox" id="custom-aceite-termos" required />
+              <span>
+                Li e concordo com os
+                <button type="button" class="link-inline btn-abrir-termos">Termos de Uso, Reembolso e Regras de Conduta</button>.
+              </span>
+            </label>
+          </div>
+
+          <div class="full-width">
+            <button type="submit" class="btn btn-primary full-btn" id="btn-enviar-custom">
+              Enviar Pedido de Mesa Custom
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-content">
+      <p class="footer-disclaimer">
+        Serviço independente de narração e mestragem de RPG. Todos os nomes, sistemas, logotipos e marcas citados pertencem aos seus respectivos criadores e editoras, sem qualquer vínculo ou afiliação oficial.
+      </p>
+      <div class="footer-links">
+        <button type="button" class="footer-link-btn btn-abrir-termos">Termos de Uso, Reembolso &amp; Segurança</button>
+        <span>•</span>
+        <a href="./admin.html">Área do Mestre</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- MODAL DE INSCRIÇÃO NA FILA -->
+  <div id="modal-inscricao" class="modal hidden">
+    <div class="modal-content">
+      <button class="modal-close" id="fechar-modal">&times;</button>
+      <h3>Entrar na Fila</h3>
+      <p id="modal-mesa-titulo" class="modal-subtitle"></p>
+
+      <form id="form-inscricao" class="form-stack">
+        <input type="hidden" id="inscricao-mesa-id" />
+        <input type="hidden" id="inscricao-mesa-nome" />
+        <input type="hidden" id="inscricao-mesa-sistema" />
+
+        <div class="input-group">
+          <label for="jogador-nome">Seu Nome / Apelido *</label>
+          <input type="text" id="jogador-nome" required />
+        </div>
+
+        <div class="input-group">
+          <label for="jogador-contato">WhatsApp ou Discord *</label>
+          <input type="text" id="jogador-contato" required placeholder="Para avisarmos quando a mesa fechar" />
+        </div>
+
+        <div class="input-group">
+          <label for="jogador-qtd-vagas">Quantidade de Vagas *</label>
+          <input type="number" id="jogador-qtd-vagas" min="1" max="10" value="1" required />
+          <small id="info-vagas-restantes" class="status-msg"></small>
+        </div>
+
+        <div class="input-group">
+          <label for="jogador-disponibilidade">Dias e horários livres *</label>
+          <input type="text" id="jogador-disponibilidade" required placeholder="Ex: Terças e quintas após 19h" />
+        </div>
+
+        <div class="input-group">
+          <label for="jogador-obs">Experiência ou Observações</label>
+          <textarea id="jogador-obs" rows="3" placeholder="Já jogou esse sistema antes? Vem com algum amigo?"></textarea>
+        </div>
+
+        <label id="box-usar-credito" class="credito-box hidden">
+          <input type="checkbox" id="usar-credito-gratis" />
+          <span id="texto-usar-credito">Usar 1 sessão grátis nesta mesa</span>
+        </label>
+
+        <label class="termos-check-box">
+          <input type="checkbox" id="inscricao-aceite-termos" required />
+          <span>
+            Li e concordo com os
+            <button type="button" class="link-inline btn-abrir-termos">Termos de Uso, Reembolso e Regras de Conduta</button>.
+          </span>
+        </label>
+
+        <div id="inscricao-resumo-valor" class="pix-valor-info" style="background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; text-align: center;">
+          Total: <strong id="inscricao-total-texto">R$ 0,00</strong>
+          <small id="inscricao-detalhe-calculo" class="status-msg" style="display: block; margin-top: 2px;"></small>
+        </div>
+
+        <button type="submit" class="btn btn-primary full-btn" id="btn-enviar-inscricao">
+          Confirmar Inscrição na Fila
+        </button>
+      </form>
+      <!-- ETAPA 2: PAGAMENTO PIX (APARECE APÓS ENVIAR A INSCRIÇÃO) -->
+      <div id="etapa-pix" class="pix-box hidden">
+        <div class="pix-aviso">
+          <strong>Vaga pré-reservada por 24 horas!</strong>
+          <p>Faça o Pix abaixo e envie o comprovante no WhatsApp/Discord para o Mestre confirmar sua vaga.</p>
+        </div>
+
+        <div class="pix-valor-info">
+          Valor da sessão: <strong id="pix-valor-texto">R$ 0,00</strong>
+        </div>
+
+        <img id="pix-qrcode-img" src="./assets/img/pix-qrcode.png" alt="QR Code Pix" class="pix-qrcode" />
+
+        <div class="pix-chave-group">
+          <input type="text" id="pix-chave-input" readonly />
+          <button type="button" class="btn btn-primary" id="btn-copiar-pix">Copiar Chave</button>
+        </div>
+        <div class="pix-contato-acoes" style="width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 4px;">
+          <a id="btn-enviar-comprovante-wpp" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-success full-btn">
+            Enviar Comprovante no WhatsApp
+          </a>
+          <small id="pix-discord-texto" class="status-msg"></small>
+        </div>
+
+        <button type="button" class="btn btn-outline full-btn" id="btn-fechar-pix" style="margin-top: 12px;">
+          Já paguei / Fechar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE TERMOS, REGRAS E SEGURANÇA -->
+  <div id="modal-termos" class="modal hidden">
+    <div class="modal-content modal-termos-content">
+      <button class="modal-close" id="fechar-modal-termos">&times;</button>
+      <h3>Termos de Uso, Regras &amp; Segurança</h3>
+      <p class="modal-subtitle">Leia atentamente antes de reservar sua vaga ou solicitar uma mesa.</p>
+
+      <div class="termos-body">
+        <section>
+          <h4>1. Direitos Autorais e Não Afiliação</h4>
+          <p>O valor cobrado refere-se exclusivamente ao serviço de preparação, organização e narração (mestragem) das sessões de RPG. Este site não possui vínculo oficial com editoras ou detentores de direitos dos sistemas listados, tampouco comercializa ou distribui livros, PDFs ou materiais protegidos por direitos autorais.</p>
+        </section>
+
+        <section>
+          <h4>2. Pré-Reserva (24h), Pix, Faltas e Reembolsos</h4>
+          <ul>
+            <li><strong>Pré-reserva de 24 horas:</strong> Ao enviar sua inscrição, a vaga fica bloqueada temporariamente por <strong>24 horas</strong> para que outra pessoa não a ocupe enquanto você faz o pagamento.</li>
+            <li><strong>Confirmação da vaga:</strong> A vaga só é confirmada definitivamente após o pagamento via Pix, envio do comprovante (WhatsApp ou Discord) e validação pelo Mestre.</li>
+            <li><strong>Expiração automática:</strong> Se o pagamento não for confirmado em até 24 horas, a pré-reserva é cancelada automaticamente e a vaga volta a ficar disponível no site.</li>
+            <li><strong>Cancelamento pelo jogador:</strong> Avisos com pelo menos <strong>24h de antecedência</strong> da sessão permitem remarcação ou crédito para outra mesa. Faltas sem aviso prévio ou cancelamentos em cima da hora não dão direito a reembolso, pois a vaga permaneceu bloqueada.</li>
+            <li><strong>Cancelamento pelo Mestre:</strong> Caso o Mestre precise cancelar por imprevisto, você pode escolher entre reagendamento ou estorno integral do valor pago.</li>
+            <li><strong>Direito de arrependimento:</strong> Garantido em até 7 dias após o pagamento, desde que a sessão contratada ainda não tenha sido realizada.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h4>3. Conduta e Programa de Fidelidade</h4>
+          <ul>
+            <li><strong>Convivência:</strong> Não são tolerados assédio, discriminação, preconceito ou desrespeito aos participantes...</li>
+            <li id="termos-fidelidade-texto"><strong>Sessão Grátis:</strong> Os créditos acumulados são pessoais, intransferíveis e válidos para mesas deste Mestre.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h4>4. Classificação Etária e Segurança em Mesa</h4>
+          <ul>
+            <li><strong>Idade mínima:</strong> Algumas campanhas abordam terror, violência e temas maduros. Jogadores menores de 18 anos só podem participar mediante <strong>autorização expressa de um responsável legal</strong>.</li>
+            <li><strong>Ferramentas de segurança:</strong> Todas as mesas utilizam ferramentas de segurança (como Linhas e Véus e Cartão X) para garantir um ambiente confortável e respeitoso para todo o grupo.</li>
+          </ul>
+        </section>
+      </div>
+
+      <button type="button" class="btn btn-primary full-btn" id="btn-ok-termos" style="margin-top: 16px;">
+        Entendi
+      </button>
+    </div>
+  </div>
+
+<!-- MODAL DE REDES & LINKS -->
+  <div id="modal-redes" class="modal hidden">
+    <div class="modal-content modal-redes-content">
+      <button class="modal-close" id="fechar-modal-redes">&times;</button>
+
+      <div class="redes-header">
+        <span class="redes-tag">✦ Mestre &amp; Game Dev</span>
+        <h3 id="redes-modal-titulo">Redes &amp; Links</h3>
+        <p class="modal-subtitle">Acompanhe bastidores de RPG, projetos e fale direto comigo.</p>
+      </div>
+
+      <div id="redes-grid-dinamico" class="redes-grid"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script type="module" src="./js/pages/home.js"></script>
+</body>
+</html>

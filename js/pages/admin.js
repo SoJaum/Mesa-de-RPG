@@ -1,10 +1,17 @@
 import { db, auth } from "../core/firebase-config.js";
 import {
-  META_SESSAO_GRATIS,
   carregarBadgesMapa,
   calcularNovasBadges,
   renderizarMidiaBadge
 } from "../core/gamificacao.js";
+import { SISTEMAS } from "../core/sistemas.js";
+import {
+  EMAIL_SUPER_ADMIN,
+  MESTRE_PADRAO_SLUG,
+  buscarMestrePorEmail,
+  buscarMestrePorSlug,
+  obterConfigFidelidade
+} from "../core/mestres.js";
 import { mostrarToast, formatarMoeda } from "../core/ui.js";
 import {
   signInWithEmailAndPassword,
@@ -16,17 +23,16 @@ import {
   getDocs,
   getDoc,
   addDoc,
+  setDoc,
   updateDoc,
   deleteDoc,
   doc,
   query,
-  orderBy,
+  where,
   arrayUnion,
   arrayRemove,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-
-const EMAIL_MESTRE = "contato.jaumdev@gmail.com";
 
 const telaLogin = document.getElementById("tela-login");
 const painelAdmin = document.getElementById("painel-admin");
@@ -43,7 +49,17 @@ const inputArquivoImg = document.getElementById("mesa-imagem-arquivo");
 const inputBase64Img = document.getElementById("mesa-imagem-base64");
 const previewImg = document.getElementById("preview-imagem");
 
+let mestreLogado = null;
+let isSuperAdmin = false;
 let mapaBadges = {};
+
+function ordenarPorCriadoEmDesc(lista) {
+  return lista.sort((a, b) => {
+    const ta = a.criadoEm?.toMillis ? a.criadoEm.toMillis() : 0;
+    const tb = b.criadoEm?.toMillis ? b.criadoEm.toMillis() : 0;
+    return tb - ta;
+  });
+}
 
 function comprimirImagemBadge(arquivo, maxTamanho = 200, qualidade = 0.85) {
   return new Promise((resolve, reject) => {
@@ -57,7 +73,6 @@ function comprimirImagemBadge(arquivo, maxTamanho = 200, qualidade = 0.85) {
         const canvas = document.createElement("canvas");
         canvas.width = img.width * escala;
         canvas.height = img.height * escala;
-
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         resolve(canvas.toDataURL("image/webp", qualidade));
@@ -80,7 +95,6 @@ function comprimirImagem(arquivo, maxLargura = 600, qualidade = 0.75) {
         const canvas = document.createElement("canvas");
         canvas.width = img.width * escala;
         canvas.height = img.height * escala;
-
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         resolve(canvas.toDataURL("image/jpeg", qualidade));
@@ -94,7 +108,6 @@ function comprimirImagem(arquivo, maxLargura = 600, qualidade = 0.75) {
 inputArquivoImg.addEventListener("change", async (e) => {
   const arquivo = e.target.files[0];
   if (!arquivo) return;
-
   try {
     const base64 = await comprimirImagem(arquivo);
     inputBase64Img.value = base64;
@@ -106,32 +119,71 @@ inputArquivoImg.addEventListener("change", async (e) => {
   }
 });
 
-// === AUTH ===
-onAuthStateChanged(auth, (user) => {
-  if (user && user.email.toLowerCase() === EMAIL_MESTRE) {
-    telaLogin.classList.add("hidden");
-    painelAdmin.classList.remove("hidden");
-    document.getElementById("admin-email-info").textContent = `Logado como: ${user.email}`;
-    carregarTudo();
-  } else {
+// === AUTH MULTI-MESTRE ===
+onAuthStateChanged(auth, async (user) => {
+  if (!user) {
+    mestreLogado = null;
+    isSuperAdmin = false;
     telaLogin.classList.remove("hidden");
     painelAdmin.classList.add("hidden");
-
-    if (user) {
-      mostrarToast("Acesso restrito. Esta conta não tem permissão de Mestre.", "erro");
-    }
+    return;
   }
+
+  const email = user.email.toLowerCase();
+  isSuperAdmin = email === EMAIL_SUPER_ADMIN;
+
+  let perfilMestre = await buscarMestrePorEmail(email);
+
+  if (!perfilMestre && isSuperAdmin) {
+    const jaumRef = doc(db, "mestres", MESTRE_PADRAO_SLUG);
+    const jaumSnap = await getDoc(jaumRef);
+    if (!jaumSnap.exists()) {
+      await setDoc(jaumRef, {
+        nome: "do Jaum",
+        email: EMAIL_SUPER_ADMIN,
+        ativo: true,
+        modalidades: "Online & Presencial",
+        chavePix: "5d1afc69-335c-42d4-b40e-80f44273fdaa",
+        whatsapp: "5541997534886",
+        discord: "@turtlef14",
+        fidelidade: {
+          ativa: true,
+          meta: 5,
+          regras: "A cada 5 sessões jogadas com o Jaum, você ganha 1 sessão grátis."
+        },
+        criadoEm: serverTimestamp()
+      });
+    }
+    perfilMestre = await buscarMestrePorSlug(MESTRE_PADRAO_SLUG);
+  }
+
+  if (!perfilMestre) {
+    telaLogin.classList.remove("hidden");
+    painelAdmin.classList.add("hidden");
+    mostrarToast("Acesso restrito. Esta conta não está autorizada como Mestre.", "erro");
+    return;
+  }
+
+  mestreLogado = perfilMestre;
+  telaLogin.classList.add("hidden");
+  painelAdmin.classList.remove("hidden");
+
+  document.getElementById("admin-email-info").textContent =
+    `Mestre: ${mestreLogado.nome} (${email})`;
+
+  const linkPagina = document.getElementById("link-minha-pagina");
+  if (linkPagina) linkPagina.href = `./mestre.html?m=${encodeURIComponent(mestreLogado.id)}`;
+
+  const btnTabMestres = document.getElementById("btn-tab-mestres");
+  if (btnTabMestres) btnTabMestres.classList.toggle("hidden", !isSuperAdmin);
+
+  carregarTudo();
 });
 
 document.getElementById("form-login").addEventListener("submit", async (e) => {
   e.preventDefault();
   const email = document.getElementById("login-email").value.trim().toLowerCase();
   const senha = document.getElementById("login-senha").value;
-
-  if (email !== EMAIL_MESTRE) {
-    mostrarToast("Acesso negado. Apenas o e-mail do Mestre pode entrar aqui.", "erro");
-    return;
-  }
 
   try {
     await signInWithEmailAndPassword(auth, email, senha);
@@ -156,21 +208,25 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
 
 async function carregarTudo() {
   await carregarBadgesAdmin();
+  carregarMinhaPagina();
   carregarMesasAdmin();
   carregarFila();
   carregarPedidosCustom();
   carregarJogadores();
   carregarSistemasAdmin();
   carregarFinanceiro();
+  if (isSuperAdmin) carregarMestresAdmin();
 }
 
-// === 1. MESAS ===
+// === 1. MESAS DO MESTRE ===
 async function carregarMesasAdmin() {
+  if (!mestreLogado) return;
   try {
-    const snap = await getDocs(collection(db, "mesas"));
+    const q = query(collection(db, "mesas"), where("mestreId", "==", mestreLogado.id));
+    const snap = await getDocs(q);
     listaMesasEl.innerHTML = "";
     if (snap.empty) {
-      listaMesasEl.innerHTML = `<p class="status-msg">Nenhuma mesa cadastrada.</p>`;
+      listaMesasEl.innerHTML = `<p class="status-msg">Nenhuma mesa cadastrada ainda.</p>`;
       return;
     }
 
@@ -187,7 +243,7 @@ async function carregarMesasAdmin() {
           <p class="status-msg">
             Nível: ${m.nivel || "-"} | Dia: ${m.diaSemana || "-"} |
             Valor: ${formatarMoeda(m.valor)} |
-            Fila: <strong>${m.filaCount || 0} / ${m.filaMax || "∞"}</strong>
+            Limite: <strong>${m.filaMax || "∞"} vagas</strong>
           </p>
         </div>
         <div class="admin-card-actions">
@@ -218,8 +274,10 @@ async function carregarMesasAdmin() {
 
 formMesa.addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (!mestreLogado) return;
   const idEdit = document.getElementById("mesa-id-edit").value;
   const dados = {
+    mestreId: mestreLogado.id,
     nome: document.getElementById("mesa-nome").value.trim(),
     sistema: document.getElementById("mesa-sistema").value.trim(),
     modalidade: document.getElementById("mesa-modalidade").value,
@@ -249,7 +307,7 @@ formMesa.addEventListener("submit", async (e) => {
     carregarMesasAdmin();
   } catch (erro) {
     console.error("Erro ao salvar mesa:", erro);
-    mostrarToast("Erro ao salvar. Confira se logou com o e-mail de Mestre.", "erro");
+    mostrarToast("Erro ao salvar mesa.", "erro");
   }
 });
 
@@ -273,7 +331,6 @@ function preencherEdicao(m) {
     previewImg.classList.add("hidden");
   }
   document.getElementById("mesa-descricao").value = m.descricao || "";
-
   formMesaTitulo.textContent = `Editando: ${m.nome}`;
   btnCancelarEdit.classList.remove("hidden");
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -290,40 +347,57 @@ function resetarFormMesa() {
 
 btnCancelarEdit.addEventListener("click", resetarFormMesa);
 
-// === 2. REGISTRAR SESSÃO E GAMIFICAÇÃO ===
+// === 2. REGISTRAR SESSÃO E FIDELIDADE POR MESTRE ===
 async function registrarSessaoConcluida(userId, mesaNome, sistema, usouCredito = false) {
   const userRef = doc(db, "usuarios", userId);
   const snap = await getDoc(userRef);
   if (!snap.exists()) return;
 
   const dados = snap.data();
-  const novasSessoes = (dados.sessoesJogadas || 0) + 1;
-  let novosCreditos = dados.creditosGratis || 0;
+  const cfg = obterConfigFidelidade(mestreLogado);
+  const fidelidadeAtual = { ...(dados.fidelidade || {}) };
 
-  if (usouCredito && novosCreditos > 0) novosCreditos -= 1;
-  if (novasSessoes % META_SESSAO_GRATIS === 0) novosCreditos += 1;
+  const atualMestre = fidelidadeAtual[mestreLogado.id] || {
+    sessoes: mestreLogado.id === "jaum" ? (dados.sessoesJogadas || 0) : 0,
+    creditos: mestreLogado.id === "jaum" ? (dados.creditosGratis || 0) : 0
+  };
 
-  const badges = calcularNovasBadges(novasSessoes, dados.badges || [], mapaBadges);
+  const novasSessoesMestre = (atualMestre.sessoes || 0) + 1;
+  let novosCreditosMestre = atualMestre.creditos || 0;
+
+  if (usouCredito && novosCreditosMestre > 0) novosCreditosMestre -= 1;
+  if (cfg.ativa && novasSessoesMestre % cfg.meta === 0) novosCreditosMestre += 1;
+
+  fidelidadeAtual[mestreLogado.id] = {
+    mestreNome: mestreLogado.nome,
+    sessoes: novasSessoesMestre,
+    creditos: novosCreditosMestre
+  };
+
+  const novasSessoesGlobais = (dados.sessoesJogadas || 0) + 1;
+  const badges = calcularNovasBadges(novasSessoesGlobais, dados.badges || [], mapaBadges);
 
   await updateDoc(userRef, {
-    sessoesJogadas: novasSessoes,
-    creditosGratis: novosCreditos,
+    sessoesJogadas: novasSessoesGlobais,
+    fidelidade: fidelidadeAtual,
     badges,
     historico: arrayUnion({
       mesaNome,
       sistema: sistema || "RPG",
+      mestreNome: mestreLogado.nome,
       data: new Date().toLocaleDateString("pt-BR")
     })
   });
 
-  mostrarToast(`Sessão registrada! ${dados.nome} agora tem ${novasSessoes} sessões.`);
+  mostrarToast(`Sessão registrada! ${dados.nome} agora tem ${novasSessoesMestre} sessões com você.`);
   carregarJogadores();
 }
 
 // === 3. FILA DE INSCRIÇÕES ===
 async function carregarFila() {
+  if (!mestreLogado) return;
   try {
-    const q = query(collection(db, "inscricoes"), orderBy("criadoEm", "desc"));
+    const q = query(collection(db, "inscricoes"), where("mestreId", "==", mestreLogado.id));
     const snap = await getDocs(q);
     listaFilaEl.innerHTML = "";
     if (snap.empty) {
@@ -331,10 +405,10 @@ async function carregarFila() {
       return;
     }
 
+    const lista = ordenarPorCriadoEmDesc(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     const agora = Date.now();
 
-    snap.forEach((docSnap) => {
-      const i = docSnap.data();
+    lista.forEach((i) => {
       const status = i.status || "pendente";
       const expirada = status === "pendente" && i.expiraEm && agora > i.expiraEm;
       const horasRestantes = i.expiraEm ? Math.max(0, Math.ceil((i.expiraEm - agora) / (1000 * 60 * 60))) : 0;
@@ -367,12 +441,11 @@ async function carregarFila() {
         </div>
       `;
 
-      // Bater o martelo (confirma a vaga de vez e lança no financeiro)
       const btnMartelo = item.querySelector(".btn-bater-martelo");
       if (btnMartelo) {
         btnMartelo.addEventListener("click", async () => {
           if (!confirm(`Confirmar pagamento e travar a vaga de ${i.jogadorNome}?`)) return;
-          await updateDoc(doc(db, "inscricoes", docSnap.id), { status: "confirmado" });
+          await updateDoc(doc(db, "inscricoes", i.id), { status: "confirmado" });
           if (i.reservaId) {
             await updateDoc(doc(db, "reservas", i.reservaId), { status: "confirmado" });
           }
@@ -383,6 +456,7 @@ async function carregarFila() {
           const valorFinal = i.usarCreditoGratis && qtdVagas === 1 ? 0 : Number(i.valor || 0);
 
           await addDoc(collection(db, "financeiro"), {
+            mestreId: mestreLogado.id,
             jogadorNome: qtdVagas > 1 ? `${i.jogadorNome} (${qtdVagas} vagas)` : i.jogadorNome,
             mesaNome: i.mesaNome,
             sistema: i.mesaSistema || "RPG",
@@ -399,22 +473,20 @@ async function carregarFila() {
         });
       }
 
-      // Concluir sessão jogada (+1 fidelidade) e liberar vaga
       const btnConfirmar = item.querySelector(".btn-confirmar");
       if (btnConfirmar) {
         btnConfirmar.addEventListener("click", async () => {
           if (!confirm(`Confirmar que ${i.jogadorNome} jogou "${i.mesaNome}"?`)) return;
           await registrarSessaoConcluida(i.userId, i.mesaNome, i.mesaSistema, i.usarCreditoGratis);
-          await deleteDoc(doc(db, "inscricoes", docSnap.id));
+          await deleteDoc(doc(db, "inscricoes", i.id));
           if (i.reservaId) await deleteDoc(doc(db, "reservas", i.reservaId));
           carregarFila();
         });
       }
 
-      // Cancelar ou limpar (libera a vaga imediatamente)
       item.querySelector(".btn-remover").addEventListener("click", async () => {
         if (!confirm("Remover esta inscrição e liberar a vaga?")) return;
-        await deleteDoc(doc(db, "inscricoes", docSnap.id));
+        await deleteDoc(doc(db, "inscricoes", i.id));
         if (i.reservaId) await deleteDoc(doc(db, "reservas", i.reservaId));
         mostrarToast("Inscrição removida e vaga liberada.");
         carregarFila();
@@ -429,8 +501,9 @@ async function carregarFila() {
 
 // === 4. PEDIDOS CUSTOM ===
 async function carregarPedidosCustom() {
+  if (!mestreLogado) return;
   try {
-    const q = query(collection(db, "pedidos_custom"), orderBy("criadoEm", "desc"));
+    const q = query(collection(db, "pedidos_custom"), where("mestreId", "==", mestreLogado.id));
     const snap = await getDocs(q);
     listaCustomEl.innerHTML = "";
     if (snap.empty) {
@@ -438,8 +511,9 @@ async function carregarPedidosCustom() {
       return;
     }
 
-    snap.forEach((docSnap) => {
-      const p = docSnap.data();
+    const lista = ordenarPorCriadoEmDesc(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+
+    lista.forEach((p) => {
       const item = document.createElement("div");
       item.className = "admin-card";
       item.innerHTML = `
@@ -456,7 +530,7 @@ async function carregarPedidosCustom() {
 
       item.querySelector(".btn-remover").addEventListener("click", async () => {
         if (!confirm("Remover este pedido?")) return;
-        await deleteDoc(doc(db, "pedidos_custom", docSnap.id));
+        await deleteDoc(doc(db, "pedidos_custom", p.id));
         carregarPedidosCustom();
       });
 
@@ -469,6 +543,7 @@ async function carregarPedidosCustom() {
 
 // === 5. JOGADORES CADASTRADOS ===
 async function carregarJogadores() {
+  if (!mestreLogado) return;
   try {
     const snap = await getDocs(collection(db, "usuarios"));
     listaJogadoresEl.innerHTML = "";
@@ -484,8 +559,12 @@ async function carregarJogadores() {
 
     snap.forEach((docSnap) => {
       const u = docSnap.data();
-      const badgesDoJogador = u.badges || [];
+      const fidMestre = (u.fidelidade || {})[mestreLogado.id] || {
+        sessoes: mestreLogado.id === "jaum" ? (u.sessoesJogadas || 0) : 0,
+        creditos: mestreLogado.id === "jaum" ? (u.creditosGratis || 0) : 0
+      };
 
+      const badgesDoJogador = u.badges || [];
       const badgesHtml = badgesDoJogador.length
         ? badgesDoJogador
             .map((id) => {
@@ -505,8 +584,8 @@ async function carregarJogadores() {
         <div style="flex: 1; min-width: 240px;">
           <strong>${u.nome}</strong> <span class="badge-mini">${u.contato}</span>
           <p class="status-msg">
-            Sessões: <strong>${u.sessoesJogadas || 0}</strong> |
-            Créditos grátis: <strong>${u.creditosGratis || 0}</strong>
+            Sessões com você: <strong>${fidMestre.sessoes || 0}</strong> |
+            Créditos grátis com você: <strong>${fidMestre.creditos || 0}</strong>
           </p>
           <div style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
             ${badgesHtml}
@@ -560,12 +639,11 @@ async function carregarJogadores() {
   }
 }
 
-// === 6. GERENCIAR SISTEMAS ===
+// === 6. SISTEMAS (COMPARTILHADOS) ===
 const formSistema = document.getElementById("form-sistema");
 const formSistemaTitulo = document.getElementById("form-sistema-titulo");
 const btnCancelarSisEdit = document.getElementById("btn-cancelar-sis-edit");
 const listaSistemasAdminEl = document.getElementById("admin-lista-sistemas");
-
 const inputSisArquivo = document.getElementById("sis-imagem-arquivo");
 const inputSisBase64 = document.getElementById("sis-imagem-base64");
 const previewSisImg = document.getElementById("preview-sis-imagem");
@@ -579,8 +657,7 @@ if (inputSisArquivo) {
       inputSisBase64.value = base64;
       previewSisImg.src = base64;
       previewSisImg.classList.remove("hidden");
-    } catch (erro) {
-      console.error("Erro ao processar capa do sistema:", erro);
+    } catch {
       mostrarToast("Erro ao carregar imagem.", "erro");
     }
   });
@@ -591,7 +668,6 @@ async function carregarSistemasAdmin() {
   try {
     const snap = await getDocs(collection(db, "sistemas"));
     listaSistemasAdminEl.innerHTML = "";
-
     if (snap.empty) {
       listaSistemasAdminEl.innerHTML = `<p class="status-msg">Nenhum sistema extra cadastrado pelo painel ainda.</p>`;
       return;
@@ -635,7 +711,6 @@ if (formSistema) {
     e.preventDefault();
     const idEdit = document.getElementById("sistema-id-edit").value;
     const imagem = inputSisBase64.value;
-
     if (!imagem) {
       mostrarToast("Escolha uma imagem de capa para o sistema.", "erro");
       return;
@@ -652,17 +727,14 @@ if (formSistema) {
         await updateDoc(doc(db, "sistemas", idEdit), dados);
         mostrarToast("Sistema atualizado!");
       } else {
-        await addDoc(collection(db, "sistemas"), {
-          ...dados,
-          criadoEm: serverTimestamp()
-        });
+        await addDoc(collection(db, "sistemas"), { ...dados, criadoEm: serverTimestamp() });
         mostrarToast("Sistema adicionado!");
       }
       resetarFormSistema();
       carregarSistemasAdmin();
-    } catch (erro) {
-      console.error("Erro ao salvar sistema:", erro);
-      mostrarToast("Erro ao salvar sistema. Verifique as regras do Firestore.", "erro");
+      carregarCheckboxesSistemas();
+    } catch {
+      mostrarToast("Erro ao salvar sistema.", "erro");
     }
   });
 }
@@ -673,14 +745,10 @@ function preencherEdicaoSistema(s) {
   document.getElementById("sis-descricao").value = s.descricao || "";
   inputSisArquivo.value = "";
   inputSisBase64.value = s.imagem || "";
-
   if (s.imagem) {
     previewSisImg.src = s.imagem;
     previewSisImg.classList.remove("hidden");
-  } else {
-    previewSisImg.classList.add("hidden");
   }
-
   formSistemaTitulo.textContent = `Editando: ${s.nome}`;
   btnCancelarSisEdit.classList.remove("hidden");
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -695,35 +763,29 @@ function resetarFormSistema() {
   btnCancelarSisEdit.classList.add("hidden");
 }
 
-if (btnCancelarSisEdit) {
-  btnCancelarSisEdit.addEventListener("click", resetarFormSistema);
-}
+btnCancelarSisEdit?.addEventListener("click", resetarFormSistema);
 
-// === 7. CRIADOR DE BADGES ===
+// === 7. CRIADOR DE BADGES (COMPARTILHADAS + DO MESTRE) ===
 const formBadge = document.getElementById("form-badge");
 const formBadgeTitulo = document.getElementById("form-badge-titulo");
 const btnCancelarBadgeEdit = document.getElementById("btn-cancelar-badge-edit");
 const listaBadgesAdminEl = document.getElementById("admin-lista-badges");
-
 const inputBadgeArquivo = document.getElementById("badge-imagem-arquivo");
 const inputBadgeBase64 = document.getElementById("badge-imagem-base64");
 const previewBadgeImg = document.getElementById("preview-badge-imagem");
 
-if (inputBadgeArquivo) {
-  inputBadgeArquivo.addEventListener("change", async (e) => {
-    const arquivo = e.target.files[0];
-    if (!arquivo) return;
-    try {
-      const base64 = await comprimirImagemBadge(arquivo);
-      inputBadgeBase64.value = base64;
-      previewBadgeImg.src = base64;
-      previewBadgeImg.classList.remove("hidden");
-    } catch (erro) {
-      console.error("Erro ao processar arte da badge:", erro);
-      mostrarToast("Erro ao carregar imagem da badge.", "erro");
-    }
-  });
-}
+inputBadgeArquivo?.addEventListener("change", async (e) => {
+  const arquivo = e.target.files[0];
+  if (!arquivo) return;
+  try {
+    const base64 = await comprimirImagemBadge(arquivo);
+    inputBadgeBase64.value = base64;
+    previewBadgeImg.src = base64;
+    previewBadgeImg.classList.remove("hidden");
+  } catch {
+    mostrarToast("Erro ao carregar imagem da badge.", "erro");
+  }
+});
 
 async function carregarBadgesAdmin() {
   mapaBadges = await carregarBadgesMapa();
@@ -731,13 +793,13 @@ async function carregarBadgesAdmin() {
 
   const lista = Object.values(mapaBadges);
   listaBadgesAdminEl.innerHTML = "";
-
   if (lista.length === 0) {
     listaBadgesAdminEl.innerHTML = `<p class="status-msg">Nenhuma badge criada ainda.</p>`;
     return;
   }
 
   lista.forEach((b) => {
+    const podeEditar = isSuperAdmin || !b.criadorMestreId || b.criadorMestreId === mestreLogado?.id;
     const item = document.createElement("div");
     item.className = "admin-card";
     const metaTexto = b.sessoesMinimas > 0 ? `Auto: ${b.sessoesMinimas} sessões` : "Entrega manual";
@@ -753,13 +815,12 @@ async function carregarBadgesAdmin() {
         </div>
       </div>
       <div class="admin-card-actions">
-        <button class="btn btn-outline btn-editar-badge">Editar</button>
-        <button class="btn btn-primary btn-excluir-badge">Excluir</button>
+        ${podeEditar ? `<button class="btn btn-outline btn-editar-badge">Editar</button><button class="btn btn-primary btn-excluir-badge">Excluir</button>` : ""}
       </div>
     `;
 
-    item.querySelector(".btn-editar-badge").addEventListener("click", () => preencherEdicaoBadge(b));
-    item.querySelector(".btn-excluir-badge").addEventListener("click", async () => {
+    item.querySelector(".btn-editar-badge")?.addEventListener("click", () => preencherEdicaoBadge(b));
+    item.querySelector(".btn-excluir-badge")?.addEventListener("click", async () => {
       if (!confirm(`Excluir a badge "${b.nome}"?`)) return;
       await deleteDoc(doc(db, "badges", b.id));
       mostrarToast("Badge excluída.");
@@ -771,45 +832,39 @@ async function carregarBadgesAdmin() {
   });
 }
 
-if (formBadge) {
-  formBadge.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const idEdit = document.getElementById("badge-id-edit").value;
-    const imagem = inputBadgeBase64.value;
+formBadge?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const idEdit = document.getElementById("badge-id-edit").value;
+  const imagem = inputBadgeBase64.value;
+  if (!imagem) {
+    mostrarToast("Escolha a imagem da badge.", "erro");
+    return;
+  }
 
-    if (!imagem) {
-      mostrarToast("Escolha a imagem da badge.", "erro");
-      return;
+  const dados = {
+    nome: document.getElementById("badge-nome").value.trim(),
+    sessoesMinimas: Number(document.getElementById("badge-sessoes").value) || 0,
+    desc: document.getElementById("badge-desc").value.trim(),
+    lore: document.getElementById("badge-lore").value.trim(),
+    imagem,
+    criadorMestreId: mestreLogado?.id || "jaum"
+  };
+
+  try {
+    if (idEdit) {
+      await updateDoc(doc(db, "badges", idEdit), dados);
+      mostrarToast("Badge atualizada!");
+    } else {
+      await addDoc(collection(db, "badges"), { ...dados, criadoEm: serverTimestamp() });
+      mostrarToast("Badge criada!");
     }
-
-    const dados = {
-      nome: document.getElementById("badge-nome").value.trim(),
-      sessoesMinimas: Number(document.getElementById("badge-sessoes").value) || 0,
-      desc: document.getElementById("badge-desc").value.trim(),
-      lore: document.getElementById("badge-lore").value.trim(),
-      imagem
-    };
-
-    try {
-      if (idEdit) {
-        await updateDoc(doc(db, "badges", idEdit), dados);
-        mostrarToast("Badge atualizada!");
-      } else {
-        await addDoc(collection(db, "badges"), {
-          ...dados,
-          criadoEm: serverTimestamp()
-        });
-        mostrarToast("Badge criada!");
-      }
-      resetarFormBadge();
-      await carregarBadgesAdmin();
-      carregarJogadores();
-    } catch (erro) {
-      console.error("Erro ao salvar badge:", erro);
-      mostrarToast("Erro ao salvar badge. Verifique as regras do Firestore.", "erro");
-    }
-  });
-}
+    resetarFormBadge();
+    await carregarBadgesAdmin();
+    carregarJogadores();
+  } catch {
+    mostrarToast("Erro ao salvar badge.", "erro");
+  }
+});
 
 function preencherEdicaoBadge(b) {
   document.getElementById("badge-id-edit").value = b.id;
@@ -819,14 +874,10 @@ function preencherEdicaoBadge(b) {
   document.getElementById("badge-lore").value = b.lore || "";
   inputBadgeArquivo.value = "";
   inputBadgeBase64.value = b.imagem || "";
-
   if (b.imagem) {
     previewBadgeImg.src = b.imagem;
     previewBadgeImg.classList.remove("hidden");
-  } else {
-    previewBadgeImg.classList.add("hidden");
   }
-
   formBadgeTitulo.textContent = `Editando Badge: ${b.nome}`;
   btnCancelarBadgeEdit.classList.remove("hidden");
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -841,11 +892,9 @@ function resetarFormBadge() {
   btnCancelarBadgeEdit.classList.add("hidden");
 }
 
-if (btnCancelarBadgeEdit) {
-  btnCancelarBadgeEdit.addEventListener("click", resetarFormBadge);
-}
+btnCancelarBadgeEdit?.addEventListener("click", resetarFormBadge);
 
-// === 8. FINANCEIRO E EXPORTAÇÃO CSV ===
+// === 8. FINANCEIRO DO MESTRE ===
 let registrosFinanceiros = [];
 const listaFinEl = document.getElementById("admin-lista-financeiro");
 const inputFiltroMesFin = document.getElementById("filtro-mes-financeiro");
@@ -853,11 +902,11 @@ const btnLimparMesFin = document.getElementById("btn-limpar-mes-fin");
 const btnExportarCsv = document.getElementById("btn-exportar-csv");
 
 async function carregarFinanceiro() {
-  if (!listaFinEl) return;
+  if (!listaFinEl || !mestreLogado) return;
   try {
-    const q = query(collection(db, "financeiro"), orderBy("criadoEm", "desc"));
+    const q = query(collection(db, "financeiro"), where("mestreId", "==", mestreLogado.id));
     const snap = await getDocs(q);
-    registrosFinanceiros = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    registrosFinanceiros = ordenarPorCriadoEmDesc(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     renderizarFinanceiro();
   } catch (erro) {
     console.error("Erro ao carregar financeiro:", erro);
@@ -873,7 +922,6 @@ function obterRegistrosFiltrados() {
 
 function renderizarFinanceiro() {
   if (!listaFinEl) return;
-
   const filtrados = obterRegistrosFiltrados();
   const totalPeriodo = filtrados.reduce((acc, r) => acc + Number(r.valor || 0), 0);
   const totalGeral = registrosFinanceiros.reduce((acc, r) => acc + Number(r.valor || 0), 0);
@@ -914,44 +962,270 @@ function renderizarFinanceiro() {
   });
 }
 
-if (inputFiltroMesFin) {
-  inputFiltroMesFin.addEventListener("change", renderizarFinanceiro);
+inputFiltroMesFin?.addEventListener("change", renderizarFinanceiro);
+btnLimparMesFin?.addEventListener("click", () => {
+  if (inputFiltroMesFin) inputFiltroMesFin.value = "";
+  renderizarFinanceiro();
+});
+
+btnExportarCsv?.addEventListener("click", () => {
+  const dados = obterRegistrosFiltrados();
+  if (dados.length === 0) {
+    mostrarToast("Não há registros para exportar.", "erro");
+    return;
+  }
+
+  const cabecalho = ["Data", "Jogador", "Mesa", "Sistema", "Tipo", "Valor (R$)"];
+  const linhas = dados.map((r) => [
+    r.dataFormatada || "",
+    `"${(r.jogadorNome || "").replace(/"/g, '""')}"`,
+    `"${(r.mesaNome || "").replace(/"/g, '""')}"`,
+    `"${(r.sistema || "").replace(/"/g, '""')}"`,
+    r.tipo || "Pix",
+    Number(r.valor || 0).toFixed(2).replace(".", ",")
+  ]);
+
+  const csv = "\uFEFF" + [cabecalho.join(";"), ...linhas.map((l) => l.join(";"))].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `financeiro-${mestreLogado?.id || "mestre"}-${inputFiltroMesFin?.value || "completo"}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+// === 9. MINHA PÁGINA, PIX E FIDELIDADE ===
+const formPerfilMestre = document.getElementById("form-perfil-mestre");
+const inputMpAvatar = document.getElementById("mp-avatar-arquivo");
+const inputMpAvatarB64 = document.getElementById("mp-avatar-base64");
+const previewMpAvatar = document.getElementById("preview-mp-avatar");
+
+const inputMpQr = document.getElementById("mp-qr-arquivo");
+const inputMpQrB64 = document.getElementById("mp-qr-base64");
+const previewMpQr = document.getElementById("preview-mp-qr");
+
+inputMpAvatar?.addEventListener("change", async (e) => {
+  const arq = e.target.files[0];
+  if (!arq) return;
+  const b64 = await comprimirImagem(arq, 300, 0.8);
+  inputMpAvatarB64.value = b64;
+  previewMpAvatar.src = b64;
+  previewMpAvatar.classList.remove("hidden");
+});
+
+inputMpQr?.addEventListener("change", async (e) => {
+  const arq = e.target.files[0];
+  if (!arq) return;
+  const b64 = await comprimirImagem(arq, 400, 0.85);
+  inputMpQrB64.value = b64;
+  previewMpQr.src = b64;
+  previewMpQr.classList.remove("hidden");
+});
+
+async function carregarCheckboxesSistemas() {
+  const container = document.getElementById("mp-lista-sistemas-check");
+  if (!container || !mestreLogado) return;
+
+  const snap = await getDocs(collection(db, "sistemas"));
+  const nomes = new Set(SISTEMAS.map((s) => s.nome));
+  snap.forEach((d) => {
+    if (d.data().nome) nomes.add(d.data().nome.trim());
+  });
+
+  const marcados = new Set((mestreLogado.sistemas || []).map((n) => n.toLowerCase()));
+  container.innerHTML = "";
+
+  Array.from(nomes)
+    .sort()
+    .forEach((nome) => {
+      const label = document.createElement("label");
+      label.className = "badge-mini";
+      label.style.cssText = "display:inline-flex; align-items:center; gap:6px; padding:6px 10px; cursor:pointer;";
+      label.innerHTML = `
+        <input type="checkbox" class="check-sis-mestre" value="${nome}" ${marcados.has(nome.toLowerCase()) ? "checked" : ""} />
+        <span>${nome}</span>
+      `;
+      container.appendChild(label);
+    });
 }
 
-if (btnLimparMesFin) {
-  btnLimparMesFin.addEventListener("click", () => {
-    if (inputFiltroMesFin) inputFiltroMesFin.value = "";
-    renderizarFinanceiro();
+async function carregarMinhaPagina() {
+  if (!mestreLogado || !formPerfilMestre) return;
+  const fid = obterConfigFidelidade(mestreLogado);
+  const redes = mestreLogado.redes || {};
+
+  document.getElementById("mp-nome").value = mestreLogado.nome || "";
+  document.getElementById("mp-modalidades").value = mestreLogado.modalidades || "";
+  document.getElementById("mp-bio").value = mestreLogado.bio || "";
+  document.getElementById("mp-pix").value = mestreLogado.chavePix || "";
+  document.getElementById("mp-whatsapp").value = mestreLogado.whatsapp || "";
+  document.getElementById("mp-discord").value = mestreLogado.discord || "";
+  document.getElementById("mp-tiktok").value = redes.tiktok || "";
+  document.getElementById("mp-youtube").value = redes.youtube || "";
+  document.getElementById("mp-instagram").value = redes.instagram || "";
+  document.getElementById("mp-itch").value = redes.itch || "";
+
+  document.getElementById("mp-fid-ativa").checked = fid.ativa;
+  document.getElementById("mp-fid-meta").value = fid.meta;
+  document.getElementById("mp-fid-regras").value = fid.regras;
+
+  inputMpAvatarB64.value = mestreLogado.avatar || "";
+  if (mestreLogado.avatar) {
+    previewMpAvatar.src = mestreLogado.avatar;
+    previewMpAvatar.classList.remove("hidden");
+  }
+
+  inputMpQrB64.value = mestreLogado.qrCodePix || "";
+  if (mestreLogado.qrCodePix) {
+    previewMpQr.src = mestreLogado.qrCodePix;
+    previewMpQr.classList.remove("hidden");
+  }
+
+  await carregarCheckboxesSistemas();
+}
+
+formPerfilMestre?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!mestreLogado) return;
+
+  const sistemasEscolhidos = Array.from(document.querySelectorAll(".check-sis-mestre:checked")).map(
+    (el) => el.value
+  );
+
+  const dados = {
+    nome: document.getElementById("mp-nome").value.trim(),
+    modalidades: document.getElementById("mp-modalidades").value.trim(),
+    bio: document.getElementById("mp-bio").value.trim(),
+    avatar: inputMpAvatarB64.value,
+    qrCodePix: inputMpQrB64.value,
+    chavePix: document.getElementById("mp-pix").value.trim(),
+    whatsapp: document.getElementById("mp-whatsapp").value.trim(),
+    discord: document.getElementById("mp-discord").value.trim(),
+    redes: {
+      tiktok: document.getElementById("mp-tiktok").value.trim(),
+      youtube: document.getElementById("mp-youtube").value.trim(),
+      instagram: document.getElementById("mp-instagram").value.trim(),
+      itch: document.getElementById("mp-itch").value.trim()
+    },
+    fidelidade: {
+      ativa: document.getElementById("mp-fid-ativa").checked,
+      meta: Math.max(1, Number(document.getElementById("mp-fid-meta").value) || 5),
+      regras: document.getElementById("mp-fid-regras").value.trim()
+    },
+    sistemas: sistemasEscolhidos
+  };
+
+  try {
+    await updateDoc(doc(db, "mestres", mestreLogado.id), dados);
+    mestreLogado = { ...mestreLogado, ...dados };
+    mostrarToast("Sua página, Pix e regras de fidelidade foram salvos!");
+  } catch (erro) {
+    console.error("Erro ao salvar perfil do mestre:", erro);
+    mostrarToast("Erro ao salvar configurações.", "erro");
+  }
+});
+
+// === 10. GERENCIAR MESTRES (SUPER ADMIN) ===
+const formNovoMestre = document.getElementById("form-novo-mestre");
+const listaMestresAdminEl = document.getElementById("admin-lista-mestres");
+
+async function carregarMestresAdmin() {
+  if (!isSuperAdmin || !listaMestresAdminEl) return;
+  const snap = await getDocs(collection(db, "mestres"));
+  listaMestresAdminEl.innerHTML = "";
+
+  snap.forEach((docSnap) => {
+    const m = { id: docSnap.id, ...docSnap.data() };
+    const item = document.createElement("div");
+    item.className = `admin-card ${!m.ativo ? "inativa" : ""}`;
+    item.innerHTML = `
+      <div>
+        <strong>${m.nome}</strong>
+        <span class="badge-mini">?m=${m.id}</span>
+        <span class="badge-mini">${m.ativo ? "Ativo no Hub" : "Oculto"}</span>
+        <p class="status-msg">Login: ${m.email}</p>
+      </div>
+      <div class="admin-card-actions">
+        <a href="./mestre.html?m=${encodeURIComponent(m.id)}" target="_blank" class="btn btn-outline">Abrir Página</a>
+        <button class="btn btn-outline btn-toggle-mestre">${m.ativo ? "Desativar" : "Ativar"}</button>
+      </div>
+    `;
+
+    item.querySelector(".btn-toggle-mestre").addEventListener("click", async () => {
+      await updateDoc(doc(db, "mestres", m.id), { ativo: !m.ativo });
+      carregarMestresAdmin();
+    });
+
+    listaMestresAdminEl.appendChild(item);
   });
 }
 
-if (btnExportarCsv) {
-  btnExportarCsv.addEventListener("click", () => {
-    const dados = obterRegistrosFiltrados();
-    if (dados.length === 0) {
-      mostrarToast("Não há registros para exportar.", "erro");
-      return;
+formNovoMestre?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!isSuperAdmin) return;
+
+  const slug = document
+    .getElementById("nm-slug")
+    .value.trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, "");
+  const nome = document.getElementById("nm-nome").value.trim();
+  const email = document.getElementById("nm-email").value.trim().toLowerCase();
+
+  if (!slug) {
+    mostrarToast("Informe um slug válido (apenas letras, números e hífen).", "erro");
+    return;
+  }
+
+  try {
+    await setDoc(
+      doc(db, "mestres", slug),
+      {
+        nome,
+        email,
+        ativo: true,
+        fidelidade: {
+          ativa: true,
+          meta: 5,
+          regras: `A cada 5 sessões jogadas com ${nome}, você ganha 1 sessão grátis.`
+        },
+        criadoEm: serverTimestamp()
+      },
+      { merge: true }
+    );
+    mostrarToast(`Mestre "${nome}" autorizado! Página: mestre.html?m=${slug}`);
+    formNovoMestre.reset();
+    carregarMestresAdmin();
+  } catch (erro) {
+    console.error("Erro ao autorizar mestre:", erro);
+    mostrarToast("Erro ao cadastrar mestre.", "erro");
+  }
+});
+
+// Migração única para vincular dados antigos ao slug "jaum"
+document.getElementById("btn-migrar-jaum")?.addEventListener("click", async () => {
+  if (!isSuperAdmin) return;
+  if (!confirm('Vincular todas as mesas, reservas, inscrições, pedidos e financeiro sem mestreId ao perfil "jaum"?')) return;
+
+  const colecoes = ["mesas", "reservas", "inscricoes", "pedidos_custom", "financeiro"];
+  let totalAtualizados = 0;
+
+  try {
+    for (const colNome of colecoes) {
+      const snap = await getDocs(collection(db, colNome));
+      for (const d of snap.docs) {
+        if (!d.data().mestreId) {
+          await updateDoc(doc(db, colNome, d.id), { mestreId: MESTRE_PADRAO_SLUG });
+          totalAtualizados += 1;
+        }
+      }
     }
-
-    const cabecalho = ["Data", "Jogador", "Mesa", "Sistema", "Tipo", "Valor (R$)"];
-    const linhas = dados.map((r) => [
-      r.dataFormatada || "",
-      `"${(r.jogadorNome || "").replace(/"/g, '""')}"`,
-      `"${(r.mesaNome || "").replace(/"/g, '""')}"`,
-      `"${(r.sistema || "").replace(/"/g, '""')}"`,
-      r.tipo || "Pix",
-      Number(r.valor || 0).toFixed(2).replace(".", ",")
-    ]);
-
-    const csv = "\uFEFF" + [cabecalho.join(";"), ...linhas.map((l) => l.join(";"))].join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-
-    const a = document.createElement("a");
-    const sufixo = inputFiltroMesFin?.value || "completo";
-    a.href = url;
-    a.download = `financeiro-mesas-${sufixo}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  });
-}
+    mostrarToast(`Migração concluída! ${totalAtualizados} registros vinculados a "jaum".`);
+    carregarTudo();
+  } catch (erro) {
+    console.error("Erro na migração:", erro);
+    mostrarToast("Erro durante a migração.", "erro");
+  }
+});

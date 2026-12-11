@@ -918,3 +918,95 @@
   background: var(--border);
   border-radius: 999px;
 }
+
+/* === HUB DE MESTRES === */
+.grid-mestres {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 20px;
+}
+
+.card-mestre {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.card-mestre:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+}
+
+.card-mestre-topo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.card-mestre-avatar {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--accent);
+  background: var(--bg);
+  flex-shrink: 0;
+}
+
+.card-mestre-topo h3 {
+  font-size: 1.15rem;
+  margin-bottom: 2px;
+}
+
+.card-mestre-sub {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.card-mestre-bio {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+  flex: 1;
+}
+
+.card-mestre-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.card-mestre-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.top-nav {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+
+.top-nav .brand {
+  justify-self: start;
+}
+
+.top-nav .nav-links {
+  justify-self: center;
+}
+
+.top-nav #nav-perfil {
+  justify-self: end;
+}
+
+.rede-instagram:hover { border-color: #e1306c; border-left-color: #f77737; }
+.rede-instagram .rede-icon { color: #e1306c; }

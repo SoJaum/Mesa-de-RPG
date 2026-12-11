@@ -1,0 +1,95 @@
+import { db, auth } from "../core/firebase-config.js";
+import { listarMestresAtivos, obterConfigFidelidade } from "../core/mestres.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const gridMestresEl = document.getElementById("grid-mestres");
+const inputBusca = document.getElementById("busca-mestre");
+const navPerfil = document.getElementById("nav-perfil");
+
+let todosOsMestres = [];
+
+onAuthStateChanged(auth, async (user) => {
+  if (user) {
+    const snap = await getDoc(doc(db, "usuarios", user.uid));
+    if (snap.exists()) {
+      navPerfil.textContent = `👤 ${snap.data().nome}`;
+    }
+  } else {
+    navPerfil.textContent = "Minha Conta / Badges";
+  }
+});
+
+function renderizarMestres(termo = "") {
+  const busca = termo.trim().toLowerCase();
+  const filtrados = todosOsMestres.filter((m) => {
+    if (!busca) return true;
+    const sistemasStr = (m.sistemas || []).join(" ").toLowerCase();
+    return (
+      (m.nome || "").toLowerCase().includes(busca) ||
+      (m.bio || "").toLowerCase().includes(busca) ||
+      sistemasStr.includes(busca)
+    );
+  });
+
+  gridMestresEl.innerHTML = "";
+  if (filtrados.length === 0) {
+    gridMestresEl.innerHTML = `<p class="status-msg">Nenhum mestre encontrado no momento.</p>`;
+    return;
+  }
+
+  filtrados.forEach((m) => {
+    const fid = obterConfigFidelidade(m);
+    const sistemas = (m.sistemas || []).slice(0, 5);
+    const extras = (m.sistemas || []).length - sistemas.length;
+
+    const card = document.createElement("article");
+    card.className = "card-mestre";
+    card.innerHTML = `
+      <div class="card-mestre-topo">
+        <img
+          src="${m.avatar || "https://placehold.co/120x120/1c1c24/9e9eb3?text=GM"}"
+          alt="${m.nome}"
+          class="card-mestre-avatar"
+        />
+        <div>
+          <h3>${m.nome}</h3>
+          <span class="card-mestre-sub">${m.modalidades || "Online & Presencial"}</span>
+        </div>
+      </div>
+
+      <p class="card-mestre-bio">${m.bio || "Mestre de RPG com mesas prontas e campanhas sob medida."}</p>
+
+      ${
+        sistemas.length
+          ? `<div class="card-mestre-tags">
+              ${sistemas.map((s) => `<span class="badge-mini">${s}</span>`).join("")}
+              ${extras > 0 ? `<span class="badge-mini">+${extras}</span>` : ""}
+            </div>`
+          : ""
+      }
+
+      <div class="card-mestre-footer">
+        <span class="status-msg" style="font-size: 0.78rem;">
+          ${fid.ativa ? `Fidelidade: ${fid.meta} sessões = 1 grátis` : "Sessões avulsas"}
+        </span>
+        <a href="./mestre.html?m=${encodeURIComponent(m.id)}" class="btn btn-primary">
+          Ver Mesas →
+        </a>
+      </div>
+    `;
+
+    gridMestresEl.appendChild(card);
+  });
+}
+
+if (inputBusca) {
+  inputBusca.addEventListener("input", (e) => renderizarMestres(e.target.value));
+}
+
+async function iniciarHub() {
+  todosOsMestres = await listarMestresAtivos();
+  renderizarMestres();
+}
+
+iniciarHub();

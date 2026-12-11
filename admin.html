@@ -36,7 +36,8 @@
           <span id="admin-email-info" class="status-msg"></span>
         </div>
         <div class="admin-header-actions">
-          <a href="./index.html" class="btn btn-outline">Ver Site</a>
+          <a href="./mestre.html" id="link-minha-pagina" class="btn btn-outline">Ver Minha Página</a>
+          <a href="./index.html" class="btn btn-outline">Hub</a>
           <button id="btn-logout" class="btn btn-primary">Sair</button>
         </div>
       </div>
@@ -44,6 +45,7 @@
 
     <main class="container section">
       <div class="admin-tabs">
+        <button class="tab-btn" data-tab="tab-minha-pagina">Minha Página &amp; Pix</button>
         <button class="tab-btn" data-tab="tab-sistemas">Sistemas</button>
         <button class="tab-btn active" data-tab="tab-mesas">Mesas Prontas</button>
         <button class="tab-btn" data-tab="tab-fila">Fila de Inscrições</button>
@@ -51,6 +53,7 @@
         <button class="tab-btn" data-tab="tab-jogadores">Jogadores</button>
         <button class="tab-btn" data-tab="tab-badges">Badges</button>
         <button class="tab-btn" data-tab="tab-financeiro">Financeiro</button>
+        <button class="tab-btn hidden" id="btn-tab-mestres" data-tab="tab-mestres">Mestres (Admin)</button>
       </div>
 
       <!-- ABA 1: MESAS -->
@@ -274,6 +277,146 @@
         <h3 style="margin-bottom: 16px;">Histórico de Entradas</h3>
         <div id="admin-lista-financeiro" class="admin-list">
           <p class="status-msg">Carregando registros...</p>
+        </div>
+      </section>
+
+      <!-- ABA 8: MINHA PÁGINA, PIX E FIDELIDADE -->
+      <section id="tab-minha-pagina" class="tab-content hidden">
+        <div class="custom-box">
+          <h2>Configurar Minha Página, Pix &amp; Fidelidade</h2>
+          <p class="status-msg" style="margin: 6px 0 18px;">Essas informações aparecem no Hub de Mestres e na sua página pessoal.</p>
+
+          <form id="form-perfil-mestre" class="form-grid">
+            <div class="input-group">
+              <label for="mp-nome">Seu Nome / Apelido de Mestre *</label>
+              <input type="text" id="mp-nome" required placeholder="Ex: do Jaum, Mestre Gabs..." />
+            </div>
+
+            <div class="input-group">
+              <label for="mp-modalidades">Modalidades que você narra</label>
+              <input type="text" id="mp-modalidades" placeholder="Ex: Online & Presencial (Curitiba)" />
+            </div>
+
+            <div class="input-group full-width">
+              <label for="mp-bio">Bio / Apresentação</label>
+              <textarea id="mp-bio" rows="2" placeholder="Fale um pouco sobre seu estilo de mestragem..."></textarea>
+            </div>
+
+            <div class="input-group">
+              <label for="mp-avatar-arquivo">Foto / Avatar (Arquivo)</label>
+              <input type="file" id="mp-avatar-arquivo" accept="image/*" />
+              <input type="hidden" id="mp-avatar-base64" />
+              <img id="preview-mp-avatar" class="hidden" alt="Avatar" style="margin-top: 8px; width: 72px; height: 72px; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent);" />
+            </div>
+
+            <div class="input-group">
+              <label for="mp-qr-arquivo">QR Code do seu Pix (Imagem)</label>
+              <input type="file" id="mp-qr-arquivo" accept="image/*" />
+              <input type="hidden" id="mp-qr-base64" />
+              <img id="preview-mp-qr" class="hidden" alt="QR Code Pix" style="margin-top: 8px; width: 96px; height: 96px; object-fit: contain; background: #fff; padding: 4px; border-radius: 8px;" />
+            </div>
+
+            <div class="input-group">
+              <label for="mp-pix">Chave Pix (Copia e Cola / Aleatória / E-mail)</label>
+              <input type="text" id="mp-pix" placeholder="Sua chave Pix" />
+            </div>
+
+            <div class="input-group">
+              <label for="mp-whatsapp">WhatsApp para Comprovantes (com 55 + DDD)</label>
+              <input type="text" id="mp-whatsapp" placeholder="Ex: 5541999999999" />
+            </div>
+
+            <div class="input-group">
+              <label for="mp-discord">Discord</label>
+              <input type="text" id="mp-discord" placeholder="Ex: @seu_usuario" />
+            </div>
+
+            <div class="input-group">
+              <label for="mp-tiktok">Link TikTok</label>
+              <input type="url" id="mp-tiktok" placeholder="https://www.tiktok.com/@..." />
+            </div>
+
+            <div class="input-group">
+              <label for="mp-youtube">Link YouTube</label>
+              <input type="url" id="mp-youtube" placeholder="https://www.youtube.com/@..." />
+            </div>
+
+            <div class="input-group">
+              <label for="mp-instagram">Link Instagram</label>
+              <input type="url" id="mp-instagram" placeholder="https://www.instagram.com/..." />
+            </div>
+
+            <div class="input-group">
+              <label for="mp-itch">Link itch.io / Portfólio</label>
+              <input type="url" id="mp-itch" placeholder="https://seuuser.itch.io" />
+            </div>
+
+            <!-- FIDELIDADE DO MESTRE -->
+            <div class="input-group full-width" style="border-top: 1px solid var(--border); padding-top: 16px; margin-top: 8px;">
+              <h3>Regras de Fidelidade (Sessão Grátis)</h3>
+              <label style="display: flex; align-items: center; gap: 8px; margin-top: 10px; cursor: pointer;">
+                <input type="checkbox" id="mp-fid-ativa" checked />
+                <span>Ativar programa de sessão grátis nas minhas mesas</span>
+              </label>
+            </div>
+
+            <div class="input-group">
+              <label for="mp-fid-meta">A cada quantas sessões ganha 1 grátis?</label>
+              <input type="number" id="mp-fid-meta" min="1" value="5" />
+            </div>
+
+            <div class="input-group full-width">
+              <label for="mp-fid-regras">Texto das suas regras de fidelidade (aparece nos Termos)</label>
+              <textarea id="mp-fid-regras" rows="2" placeholder="Ex: A cada 5 sessões jogadas comigo, você ganha 1 sessão grátis..."></textarea>
+            </div>
+
+            <!-- SISTEMAS QUE O MESTRE NARRA -->
+            <div class="input-group full-width" style="border-top: 1px solid var(--border); padding-top: 16px; margin-top: 8px;">
+              <h3>Sistemas que você narra (aparecem na sua vitrine)</h3>
+              <small class="status-msg">Se deixar tudo desmarcado, mostra o catálogo completo.</small>
+              <div id="mp-lista-sistemas-check" style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px;"></div>
+            </div>
+
+            <div class="full-width">
+              <button type="submit" class="btn btn-primary full-btn">Salvar Minha Página &amp; Pix</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ABA 9: GERENCIAR MESTRES (SÓ SUPER ADMIN) -->
+      <section id="tab-mestres" class="tab-content hidden">
+        <div class="custom-box" style="margin-bottom: 24px;">
+          <h2>Cadastrar / Autorizar Novo Mestre</h2>
+          <p class="status-msg" style="margin: 6px 0 16px;">
+            Crie a conta de login do seu amigo no Firebase Authentication (E-mail/Senha) e autorize o e-mail dele aqui.
+          </p>
+
+          <form id="form-novo-mestre" class="form-grid">
+            <div class="input-group">
+              <label for="nm-slug">Slug da URL (sem espaços) *</label>
+              <input type="text" id="nm-slug" required placeholder="Ex: jaum, gabs, mestre-lucas" />
+            </div>
+
+            <div class="input-group">
+              <label for="nm-nome">Nome de Exibição *</label>
+              <input type="text" id="nm-nome" required placeholder="Ex: do Jaum" />
+            </div>
+
+            <div class="input-group">
+              <label for="nm-email">E-mail de Login do Mestre *</label>
+              <input type="email" id="nm-email" required placeholder="email@exemplo.com" />
+            </div>
+
+            <div class="full-width admin-form-actions">
+              <button type="submit" class="btn btn-primary">Autorizar Mestre</button>
+            </div>
+          </form>
+        </div>
+
+        <h3 style="margin-bottom: 16px;">Mestres Cadastrados</h3>
+        <div id="admin-lista-mestres" class="admin-list">
+          <p class="status-msg">Carregando mestres...</p>
         </div>
       </section>
     </main>

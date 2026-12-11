@@ -1,5 +1,6 @@
 import { db, auth } from "../core/firebase-config.js";
-import { META_SESSAO_GRATIS, carregarBadgesMapa, renderizarMidiaBadge } from "../core/gamificacao.js";
+import { carregarBadgesMapa, renderizarMidiaBadge } from "../core/gamificacao.js";
+import { listarMestresAtivos, obterConfigFidelidade } from "../core/mestres.js";
 import { mostrarToast } from "../core/ui.js";
 import {
   createUserWithEmailAndPassword,
@@ -14,86 +15,74 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-let modoCadastro = false;
-
 const authSection = document.getElementById("auth-jogador");
 const dashSection = document.getElementById("dashboard-jogador");
 const btnSair = document.getElementById("btn-sair-jogador");
 
-function traduzirErroAuth(codigo) {
-  const mapa = {
-    "auth/operation-not-allowed": "Login por E-mail/Senha não está ativado no Firebase.",
-    "auth/invalid-api-key": "Chave apiKey inválida no firebase-config.js.",
-    "auth/email-already-in-use": "Este e-mail já está cadastrado.",
-    "auth/invalid-email": "Formato de e-mail inválido.",
-    "auth/weak-password": "A senha precisa ter pelo menos 6 caracteres.",
-    "auth/invalid-credential": "E-mail ou senha incorretos.",
-    "auth/unauthorized-domain": "Domínio não autorizado no Firebase Authentication."
-  };
-  return mapa[codigo] || `Erro: ${codigo}`;
+const tabEntrar = document.getElementById("tab-entrar");
+const tabCadastrar = document.getElementById("tab-cadastrar");
+const grupoNome = document.getElementById("grupo-nome");
+const grupoContato = document.getElementById("grupo-contato");
+const grupoLgpd = document.getElementById("grupo-lgpd");
+const btnSubmit = document.getElementById("btn-auth-submit");
+
+let modoCadastro = false;
+
+function alternarModo(cadastrar) {
+  modoCadastro = cadastrar;
+  tabEntrar.classList.toggle("active", !cadastrar);
+  tabCadastrar.classList.toggle("active", cadastrar);
+
+  grupoNome.classList.toggle("hidden", !cadastrar);
+  grupoContato.classList.toggle("hidden", !cadastrar);
+  if (grupoLgpd) grupoLgpd.classList.toggle("hidden", !cadastrar);
+
+  document.getElementById("auth-nome").required = cadastrar;
+  document.getElementById("auth-contato").required = cadastrar;
+  const checkLgpd = document.getElementById("auth-lgpd");
+  if (checkLgpd) checkLgpd.required = cadastrar;
+
+  btnSubmit.textContent = cadastrar ? "Criar Conta" : "Entrar";
 }
 
-document.getElementById("tab-entrar").addEventListener("click", (e) => {
-  modoCadastro = false;
-  e.target.classList.add("active");
-  document.getElementById("tab-cadastrar").classList.remove("active");
-  document.getElementById("grupo-nome").classList.add("hidden");
-  document.getElementById("grupo-contato").classList.add("hidden");
-  document.getElementById("grupo-lgpd").classList.add("hidden");
-  document.getElementById("btn-auth-submit").textContent = "Entrar";
-});
-
-document.getElementById("tab-cadastrar").addEventListener("click", (e) => {
-  modoCadastro = true;
-  e.target.classList.add("active");
-  document.getElementById("tab-entrar").classList.remove("active");
-  document.getElementById("grupo-nome").classList.remove("hidden");
-  document.getElementById("grupo-contato").classList.remove("hidden");
-  document.getElementById("grupo-lgpd").classList.remove("hidden");
-  document.getElementById("btn-auth-submit").textContent = "Criar Conta";
-});
+tabEntrar.addEventListener("click", () => alternarModo(false));
+tabCadastrar.addEventListener("click", () => alternarModo(true));
 
 document.getElementById("form-auth-jogador").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const email = document.getElementById("auth-email").value.trim();
+  const email = document.getElementById("auth-email").value.trim().toLowerCase();
   const senha = document.getElementById("auth-senha").value;
 
+  btnSubmit.disabled = true;
   try {
     if (modoCadastro) {
       const nome = document.getElementById("auth-nome").value.trim();
       const contato = document.getElementById("auth-contato").value.trim();
-      const aceitouLgpd = document.getElementById("auth-lgpd").checked;
-
-      if (!nome || !contato) {
-        mostrarToast("Preencha nome e contato.", "erro");
-        return;
-      }
-
-      if (!aceitouLgpd) {
-        mostrarToast("Você precisa aceitar o termo de uso de dados (LGPD) para criar a conta.", "erro");
-        return;
-      }
-
       const cred = await createUserWithEmailAndPassword(auth, email, senha);
+
       await setDoc(doc(db, "usuarios", cred.user.uid), {
         nome,
-        email,
         contato,
-        aceiteLgpd: true,
-        dataAceiteLgpd: serverTimestamp(),
+        email,
         sessoesJogadas: 0,
         creditosGratis: 0,
+        fidelidade: {},
         badges: [],
         historico: [],
+        aceiteLgpd: true,
         criadoEm: serverTimestamp()
       });
       mostrarToast("Conta criada com sucesso!");
     } else {
       await signInWithEmailAndPassword(auth, email, senha);
+      mostrarToast("Bem-vindo de volta!");
     }
+    e.target.reset();
   } catch (erro) {
-    console.error("Erro Auth:", erro.code, erro.message);
-    mostrarToast(traduzirErroAuth(erro.code), "erro");
+    console.error("Erro Auth Jogador:", erro.code);
+    mostrarToast(`Erro: ${erro.code}`, "erro");
+  } finally {
+    btnSubmit.disabled = false;
   }
 });
 
@@ -111,66 +100,147 @@ onAuthStateChanged(auth, async (user) => {
   dashSection.classList.remove("hidden");
   btnSair.classList.remove("hidden");
 
-  const [snap, mapaBadges] = await Promise.all([
-    getDoc(doc(db, "usuarios", user.uid)),
-    carregarBadgesMapa()
-  ]);
-
-  if (!snap.exists()) return;
-
-  const dados = snap.data();
-  const total = dados.sessoesJogadas || 0;
-  const progressoAtual = total % META_SESSAO_GRATIS;
-  const porcentagem = (progressoAtual / META_SESSAO_GRATIS) * 100;
-
-  document.getElementById("perfil-nome").textContent = `Olá, ${dados.nome}`;
-  document.getElementById("perfil-stats").textContent = `Total de sessões jogadas: ${total}`;
-  document.getElementById("progresso-texto").textContent =
-    `Progresso para próxima sessão grátis: ${progressoAtual}/${META_SESSAO_GRATIS}`;
-  document.getElementById("progresso-barra").style.width = `${porcentagem}%`;
-
-  const creditos = dados.creditosGratis || 0;
-  document.getElementById("creditos-disponiveis").textContent =
-    creditos > 0
-      ? `🎉 Você tem ${creditos} sessão(ões) grátis disponível(is)!`
-      : "Continue jogando para acumular sessões grátis.";
-
-  const listaBadges = document.getElementById("lista-badges");
-  listaBadges.innerHTML = "";
-  const badges = dados.badges || [];
-
-  if (badges.length === 0) {
-    listaBadges.innerHTML = `<p class="status-msg">Jogue sua primeira mesa para desbloquear badges.</p>`;
-  } else {
-    badges.forEach((id) => {
-      const b = mapaBadges[id];
-      if (!b) return;
-      const el = document.createElement("div");
-      el.className = "badge-card";
-      el.innerHTML = `
-        <div class="badge-card-media">${renderizarMidiaBadge(b, 48)}</div>
-        <div class="badge-card-info">
-          <strong>${b.nome}</strong>
-          <p class="badge-desc">${b.desc}</p>
-          ${b.lore ? `<p class="badge-lore">"${b.lore}"</p>` : ""}
-        </div>
-      `;
-      listaBadges.appendChild(el);
-    });
-  }
-
-  const listaHist = document.getElementById("lista-historico");
-  listaHist.innerHTML = "";
-  const historico = dados.historico || [];
-
-  if (historico.length === 0) {
-    listaHist.innerHTML = `<p class="status-msg">Nenhuma sessão registrada ainda.</p>`;
-  } else {
-    historico.slice().reverse().forEach((h) => {
-      const el = document.createElement("div");
-      el.className = "admin-card";
-      el.innerHTML = `<div><strong>${h.mesaNome}</strong> <span class="badge-mini">${h.sistema}</span></div><span class="status-msg">${h.data}</span>`;
-      listaHist.appendChild(el);
-    });
-  }
+  await carregarPerfil(user.uid);
 });
+
+async function carregarPerfil(uid) {
+  try {
+    const [snapUser, mapaBadges, listaMestres] = await Promise.all([
+      getDoc(doc(db, "usuarios", uid)),
+      carregarBadgesMapa(),
+      listarMestresAtivos()
+    ]);
+
+    if (!snapUser.exists()) return;
+    const dados = snapUser.data();
+
+    const mapaMestres = {};
+    listaMestres.forEach((m) => {
+      mapaMestres[m.id] = m;
+    });
+
+    const totalSessoes = dados.sessoesJogadas || 0;
+    document.getElementById("perfil-nome").textContent = `Olá, ${dados.nome}!`;
+    document.getElementById("perfil-stats").textContent =
+      `Total de sessões jogadas na plataforma: ${totalSessoes} | Contato: ${dados.contato || "-"}`;
+
+    // === 1. FIDELIDADE SEPARADA POR MESTRE ===
+    const listaFidEl = document.getElementById("lista-fidelidade-mestres");
+    const fidObj = { ...(dados.fidelidade || {}) };
+
+    // Compatibilidade com contas antigas que jogaram com o Jaum antes da atualização
+    if (!fidObj.jaum && ((dados.sessoesJogadas || 0) > 0 || (dados.creditosGratis || 0) > 0)) {
+      fidObj.jaum = {
+        mestreNome: mapaMestres.jaum?.nome || "do Jaum",
+        sessoes: dados.sessoesJogadas || 0,
+        creditos: dados.creditosGratis || 0
+      };
+    }
+
+    const entradasFid = Object.entries(fidObj);
+    listaFidEl.innerHTML = "";
+
+    if (entradasFid.length === 0) {
+      listaFidEl.innerHTML = `
+        <p class="status-msg">
+          Você ainda não concluiu sessões. Escolha um mestre no <a href="./index.html" style="color: var(--accent-hover);">Hub de Mestres</a> para começar a acumular sessões grátis!
+        </p>`;
+    } else {
+      entradasFid.forEach(([mestreId, info]) => {
+        const mestreDoc = mapaMestres[mestreId];
+        const cfg = obterConfigFidelidade(mestreDoc);
+        const nomeExibicao = mestreDoc?.nome || info.mestreNome || mestreId;
+        const sessoes = Number(info.sessoes || 0);
+        const creditos = Number(info.creditos || 0);
+
+        const progressoAtual = cfg.ativa ? sessoes % cfg.meta : 0;
+        const porcentagem = cfg.ativa ? Math.min(100, (progressoAtual / cfg.meta) * 100) : 0;
+
+        const card = document.createElement("div");
+        card.className = "admin-card";
+        card.style.flexDirection = "column";
+        card.style.alignItems = "stretch";
+        card.style.gap = "8px";
+
+        card.innerHTML = `
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+            <div>
+              <strong>Mestre ${nomeExibicao}</strong>
+              <span class="badge-mini">${sessoes} ${sessoes === 1 ? "sessão" : "sessões"}</span>
+            </div>
+            <a href="./mestre.html?m=${encodeURIComponent(mestreId)}" class="btn btn-outline" style="padding: 4px 10px; font-size: 0.8rem;">
+              Ver Mesas
+            </a>
+          </div>
+
+          ${
+            cfg.ativa
+              ? `<div>
+                  <small class="status-msg">Progresso para próxima sessão grátis: <strong>${progressoAtual} / ${cfg.meta}</strong></small>
+                  <div class="progresso-wrapper" style="margin: 6px 0;">
+                    <div class="progresso-barra" style="width: ${porcentagem}%;"></div>
+                  </div>
+                  <p style="font-size: 0.88rem; font-weight: 700; color: ${creditos > 0 ? "var(--online)" : "var(--text-muted)"};">
+                    ${creditos > 0 ? `Você tem ${creditos} sessão(ões) grátis disponível(is) com este Mestre!` : "Nenhum crédito grátis disponível no momento."}
+                  </p>
+                </div>`
+              : `<p class="status-msg">Este mestre não utiliza programa de sessão grátis.</p>`
+          }
+        `;
+
+        listaFidEl.appendChild(card);
+      });
+    }
+
+    // === 2. BADGES ===
+    const listaBadgesEl = document.getElementById("lista-badges");
+    const idsBadges = dados.badges || [];
+    listaBadgesEl.innerHTML = "";
+
+    if (idsBadges.length === 0) {
+      listaBadgesEl.innerHTML = `<p class="status-msg">Você ainda não desbloqueou nenhuma badge.</p>`;
+    } else {
+      idsBadges.forEach((id) => {
+        const b = mapaBadges[id];
+        if (!b) return;
+        const card = document.createElement("div");
+        card.className = "badge-card";
+        card.innerHTML = `
+          <div class="badge-card-media">${renderizarMidiaBadge(b, 48)}</div>
+          <div>
+            <strong>${b.nome}</strong>
+            <p class="status-msg">${b.desc || ""}</p>
+            ${b.lore ? `<p class="badge-lore">"${b.lore}"</p>` : ""}
+          </div>
+        `;
+        listaBadgesEl.appendChild(card);
+      });
+    }
+
+    // === 3. HISTÓRICO DE SESSÕES ===
+    const listaHistEl = document.getElementById("lista-historico");
+    const historico = [...(dados.historico || [])].reverse();
+    listaHistEl.innerHTML = "";
+
+    if (historico.length === 0) {
+      listaHistEl.innerHTML = `<p class="status-msg">Nenhuma sessão concluída registrada ainda.</p>`;
+    } else {
+      historico.forEach((h) => {
+        const item = document.createElement("div");
+        item.className = "admin-card";
+        item.innerHTML = `
+          <div>
+            <strong>${h.mesaNome}</strong>
+            <span class="badge-mini">${h.sistema || "RPG"}</span>
+            ${h.mestreNome ? `<span class="badge-mini">Mestre: ${h.mestreNome}</span>` : ""}
+          </div>
+          <span class="status-msg">${h.data || "-"}</span>
+        `;
+        listaHistEl.appendChild(item);
+      });
+    }
+  } catch (erro) {
+    console.error("Erro ao carregar perfil:", erro);
+    mostrarToast("Não foi possível carregar os dados do perfil.", "erro");
+  }
+}

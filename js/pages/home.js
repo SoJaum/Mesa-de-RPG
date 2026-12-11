@@ -2,6 +2,11 @@ import { db, auth } from "../core/firebase-config.js";
 import { mostrarToast, formatarMoeda } from "../core/ui.js";
 import { carregarBadgesMapa, renderizarMidiaBadge } from "../core/gamificacao.js";
 import { SISTEMAS } from "../core/sistemas.js";
+import {
+  obterSlugDaUrl,
+  buscarMestrePorSlug,
+  obterConfigFidelidade
+} from "../core/mestres.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   collection,
@@ -14,12 +19,11 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-// Configurações de Pix e Reserva
-const CHAVE_PIX = "5d1afc69-335c-42d4-b40e-80f44273fdaa";
-const SEU_WHATSAPP = "5541997534886";
 const TEMPO_RESERVA_MS = 24 * 60 * 60 * 1000;
 
 // Estado
+let mestreAtual = null;
+let configFidelidade = { ativa: true, meta: 5, regras: "" };
 let todasAsMesas = [];
 let todosOsSistemas = [...SISTEMAS];
 let reservasAtivas = [];
@@ -49,19 +53,180 @@ function buscarSistemaAtivo(nome) {
   return todosOsSistemas.find((s) => s.nome.toLowerCase() === alvo) || null;
 }
 
+function obterCreditosNoMestreAtual() {
+  if (!dadosUsuario || !mestreAtual || !configFidelidade.ativa) return 0;
+  const fidMapa = dadosUsuario.fidelidade || {};
+  if (fidMapa[mestreAtual.id]) {
+    return Number(fidMapa[mestreAtual.id].creditos || 0);
+  }
+  // Compatibilidade com créditos antigos do Jaum antes da migração
+  if (mestreAtual.id === "jaum") {
+    return Number(dadosUsuario.creditosGratis || 0);
+  }
+  return 0;
+}
+
+function aplicarPerfilDoMestre(m) {
+  document.title = `Mesas de RPG — ${m.nome}`;
+
+  const eyebrowEl = document.getElementById("mestre-eyebrow");
+  const tituloEl = document.getElementById("mestre-titulo");
+  const subtituloEl = document.getElementById("mestre-subtitulo");
+  const termosFidEl = document.getElementById("termos-fidelidade-texto");
+  const qrImgEl = document.getElementById("pix-qrcode-img");
+  const discordPixEl = document.getElementById("pix-discord-texto");
+
+  if (eyebrowEl) eyebrowEl.textContent = `✦ ${m.modalidades || "Online & Presencial"}`;
+  if (tituloEl) tituloEl.innerHTML = `Mesas de RPG <span>${m.nome}</span>`;
+  if (subtituloEl) {
+    subtituloEl.textContent =
+      m.bio ||
+      "Escolha uma aventura pronta para entrar na fila ou solicite uma campanha sob medida para o seu grupo.";
+  }
+
+  if (termosFidEl) {
+    termosFidEl.innerHTML = configFidelidade.ativa
+      ? `<strong>Fidelidade (${m.nome}):</strong> ${configFidelidade.regras}`
+      : `<strong>Fidelidade:</strong> Este mestre não utiliza programa de sessões grátis.`;
+  }
+
+  if (qrImgEl) {
+    qrImgEl.src = m.qrCodePix || "./assets/img/pix-qrcode.png";
+  }
+
+  if (discordPixEl) {
+    discordPixEl.innerHTML = m.discord
+      ? `Ou envie no Discord: <strong>${m.discord}</strong>`
+      : "";
+  }
+
+  renderizarModalRedes(m);
+}
+
+function renderizarModalRedes(m) {
+  const tituloRedes = document.getElementById("redes-modal-titulo");
+  const grid = document.getElementById("redes-grid-dinamico");
+  if (tituloRedes) tituloRedes.textContent = `Redes & Links — ${m.nome}`;
+  if (!grid) return;
+
+  const redes = m.redes || {};
+  const itens = [];
+
+  const icones = {
+    tiktok: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/></svg>`,
+    youtube: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>`,
+    instagram: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2zm-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6zm9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25zM12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5zm0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/></svg>`,
+    itch: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M3 4h18l2 4v2a3 3 0 0 1-3 3 3 3 0 0 1-3-2 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-3 2 3 3 0 0 1-3-3V8l2-4zm2 10h14v6H5v-6zm3 2v2h2v-2H8zm6 0v2h2v-2h-2z"/></svg>`,
+    wpp: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.3-.5.1-1.1.1-1.8-.1-.4-.1-1-.3-1.7-.6-3-1.3-4.9-4.3-5.1-4.5-.2-.2-1.2-1.6-1.2-3s.8-2.2 1.1-2.5c.3-.3.6-.4.8-.4h.6c.2 0 .5-.1.7.5.2.6.9 2.1.9 2.2.1.2.1.4 0 .6-.1.2-.2.4-.4.6-.2.2-.3.4-.5.5-.2.2-.3.3-.1.7.2.4.9 1.5 2 2.4 1.4 1.2 2.5 1.6 2.9 1.8.4.2.6.1.8-.1.2-.2.9-1.1 1.2-1.4.2-.4.5-.3.8-.2.3.1 2.1 1 2.4 1.2.4.2.6.3.7.4.1.2.1.8-.1 1.4z"/></svg>`,
+    discord: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3c-.2.4-.4.9-.6 1.3a18.3 18.3 0 0 0-5.6 0C9 3.9 8.8 3.4 8.6 3a19.7 19.7 0 0 0-4.9 1.4C.6 9 .1 13.5.3 17.9a20 20 0 0 0 6 3c.5-.7.9-1.4 1.3-2.1-.7-.3-1.4-.6-2-1 .2-.1.3-.3.5-.4a14 14 0 0 0 11.8 0l.5.4c-.6.4-1.3.7-2 1 .4.7.8 1.4 1.3 2.1a19.9 19.9 0 0 0 6-3c.4-5.1-.7-9.6-3.4-13.5zM8.1 15.2c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4 2.2 1.1 2.1 2.4c0 1.3-.9 2.4-2.1 2.4zm7.8 0c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4 2.2 1.1 2.1 2.4c0 1.3-.9 2.4-2.1 2.4z"/></svg>`
+  };
+
+  if (redes.tiktok) {
+    itens.push(`
+      <a href="${redes.tiktok}" target="_blank" rel="noopener noreferrer" class="rede-card rede-tiktok">
+        <div class="rede-info">
+          <span class="rede-icon">${icones.tiktok}</span>
+          <div><strong>TikTok</strong><span>Vídeos curtos de RPG e Dev</span></div>
+        </div>
+        <span class="rede-arrow">↗</span>
+      </a>`);
+  }
+
+  if (redes.instagram) {
+    itens.push(`
+      <a href="${redes.instagram}" target="_blank" rel="noopener noreferrer" class="rede-card rede-instagram">
+        <div class="rede-info">
+          <span class="rede-icon">${icones.instagram}</span>
+          <div><strong>Instagram</strong><span>Bastidores, artes e novidades</span></div>
+        </div>
+        <span class="rede-arrow">↗</span>
+      </a>`);
+  }
+
+  if (redes.youtube) {
+    itens.push(`
+      <a href="${redes.youtube}" target="_blank" rel="noopener noreferrer" class="rede-card rede-youtube">
+        <div class="rede-info">
+          <span class="rede-icon">${icones.youtube}</span>
+          <div><strong>YouTube</strong><span>Canal e conteúdo</span></div>
+        </div>
+        <span class="rede-arrow">↗</span>
+      </a>`);
+  }
+
+  if (redes.itch) {
+    itens.push(`
+      <a href="${redes.itch}" target="_blank" rel="noopener noreferrer" class="rede-card rede-itch">
+        <div class="rede-info">
+          <span class="rede-icon">${icones.itch}</span>
+          <div><strong>itch.io</strong><span>Jogos, sistemas e portfólio</span></div>
+        </div>
+        <span class="rede-arrow">↗</span>
+      </a>`);
+  }
+
+  if (m.whatsapp) {
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const baseUrlWpp = isMobile
+      ? "https://api.whatsapp.com/send"
+      : "https://web.whatsapp.com/send";
+    const wppLimpo = m.whatsapp.replace(/\D/g, "");
+
+    itens.push(`
+      <a href="${baseUrlWpp}?phone=${wppLimpo}" target="_blank" rel="noopener noreferrer" class="rede-card rede-wpp">
+        <div class="rede-info">
+          <span class="rede-icon">${icones.wpp}</span>
+          <div><strong>WhatsApp</strong><span>Dúvidas, comprovantes e orçamentos</span></div>
+        </div>
+        <span class="rede-arrow">↗</span>
+      </a>`);
+  }
+
+  if (m.discord) {
+    itens.push(`
+      <button type="button" id="btn-copiar-discord" class="rede-card rede-discord">
+        <div class="rede-info">
+          <span class="rede-icon">${icones.discord}</span>
+          <div><strong>Discord</strong><span>${m.discord} • Clique para copiar</span></div>
+        </div>
+        <span class="rede-pill">Copiar</span>
+      </button>`);
+  }
+
+  grid.innerHTML = itens.length
+    ? itens.join("")
+    : `<p class="status-msg">Nenhuma rede cadastrada por este mestre ainda.</p>`;
+
+  document.getElementById("btn-copiar-discord")?.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(m.discord);
+      mostrarToast(`Discord (${m.discord}) copiado!`);
+    } catch {
+      mostrarToast(`Discord: ${m.discord}`);
+    }
+  });
+}
+
 async function carregarSistemasBanco() {
   try {
     const snap = await getDocs(collection(db, "sistemas"));
     const mapa = new Map();
 
     SISTEMAS.forEach((s) => mapa.set(s.nome.toLowerCase(), s));
-
     snap.forEach((docSnap) => {
       const s = docSnap.data();
       if (s.nome) mapa.set(s.nome.trim().toLowerCase(), s);
     });
 
-    todosOsSistemas = Array.from(mapa.values());
+    const catalogoCompleto = Array.from(mapa.values());
+
+    // Se o mestre escolheu uma lista específica de sistemas, filtra a vitrine dele
+    if (mestreAtual?.sistemas && mestreAtual.sistemas.length > 0) {
+      const permitidos = new Set(mestreAtual.sistemas.map((n) => n.trim().toLowerCase()));
+      todosOsSistemas = catalogoCompleto.filter((s) => permitidos.has(s.nome.toLowerCase()));
+    } else {
+      todosOsSistemas = catalogoCompleto;
+    }
   } catch (erro) {
     console.error("Erro ao carregar sistemas do banco:", erro);
   }
@@ -191,27 +356,29 @@ onAuthStateChanged(auth, async (user) => {
   }
 });
 
-// === 3. CARREGAR MESAS E FILTROS ===
+// === 3. CARREGAR MESAS DO MESTRE E FILTROS ===
 async function carregarMesas() {
+  if (!mestreAtual) return;
   try {
-    const qMesas = query(collection(db, "mesas"), where("ativa", "==", true));
-    const [snapMesas, snapReservas] = await Promise.all([
-      getDocs(qMesas),
-      getDocs(collection(db, "reservas"))
-    ]);
+    const qMesas = query(collection(db, "mesas"), where("mestreId", "==", mestreAtual.id));
+    const qReservas = query(collection(db, "reservas"), where("mestreId", "==", mestreAtual.id));
+
+    const [snapMesas, snapReservas] = await Promise.all([getDocs(qMesas), getDocs(qReservas)]);
 
     const agora = Date.now();
     reservasAtivas = snapReservas.docs
       .map((d) => ({ id: d.id, ...d.data() }))
       .filter((r) => r.status === "confirmado" || (r.status === "pendente" && r.expiraEm > agora));
 
-    todasAsMesas = snapMesas.docs.map((d) => {
-      const data = d.data();
-      const ocupadas = reservasAtivas
-        .filter((r) => r.mesaId === d.id)
-        .reduce((acc, r) => acc + Number(r.qtdVagas || 1), 0);
-      return { id: d.id, ...data, filaCount: ocupadas };
-    });
+    todasAsMesas = snapMesas.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .filter((m) => m.ativa === true)
+      .map((m) => {
+        const ocupadas = reservasAtivas
+          .filter((r) => r.mesaId === m.id)
+          .reduce((acc, r) => acc + Number(r.qtdVagas || 1), 0);
+        return { ...m, filaCount: ocupadas };
+      });
 
     renderizarSistemas();
     renderizarMesas();
@@ -395,55 +562,6 @@ document.querySelectorAll(".filtro-btn").forEach((btn) => {
 });
 
 // === 4. MODAL DE INSCRIÇÃO ===
-function abrirModal(mesa) {
-  mesaSelecionadaAtual = mesa;
-  formInscricao.classList.remove("hidden");
-  document.getElementById("etapa-pix").classList.add("hidden");
-
-  document.getElementById("inscricao-mesa-id").value = mesa.id;
-  document.getElementById("inscricao-mesa-nome").value = mesa.nome;
-  document.getElementById("inscricao-mesa-sistema").value = mesa.sistema;
-  document.getElementById("modal-mesa-titulo").textContent = `${mesa.nome} (${mesa.sistema})`;
-
-  const boxCredito = document.getElementById("box-usar-credito");
-  const checkCredito = document.getElementById("usar-credito-gratis");
-  checkCredito.checked = false;
-
-  if (dadosUsuario) {
-    document.getElementById("jogador-nome").value = dadosUsuario.nome || "";
-    document.getElementById("jogador-contato").value = dadosUsuario.contato || "";
-
-    if ((dadosUsuario.creditosGratis || 0) > 0) {
-      boxCredito.classList.remove("hidden");
-      document.getElementById("texto-usar-credito").textContent =
-        `Usar 1 sessão grátis (você tem ${dadosUsuario.creditosGratis})`;
-    } else {
-      boxCredito.classList.add("hidden");
-    }
-  } else {
-    boxCredito.classList.add("hidden");
-  }
-
-  const inputQtd = document.getElementById("jogador-qtd-vagas");
-  const infoRestantes = document.getElementById("info-vagas-restantes");
-  const vagasRestantes = mesa.filaMax > 0 ? Math.max(1, mesa.filaMax - (mesa.filaCount || 0)) : 10;
-
-  if (inputQtd) {
-    inputQtd.value = 1;
-    inputQtd.max = vagasRestantes;
-  }
-  if (infoRestantes) {
-    infoRestantes.textContent =
-      mesa.filaMax > 0
-        ? `Restam ${vagasRestantes} ${vagasRestantes === 1 ? "vaga disponível" : "vagas disponíveis"} nesta mesa.`
-        : "Você pode inscrever amigos junto com você.";
-  }
-
-  atualizarResumoValorInscricao();
-
-  modal.classList.remove("hidden");
-}
-
 function calcularTotalInscricao() {
   const inputQtd = document.getElementById("jogador-qtd-vagas");
   const checkCredito = document.getElementById("usar-credito-gratis");
@@ -478,6 +596,56 @@ function atualizarResumoValorInscricao() {
 document.getElementById("jogador-qtd-vagas")?.addEventListener("input", atualizarResumoValorInscricao);
 document.getElementById("usar-credito-gratis")?.addEventListener("change", atualizarResumoValorInscricao);
 
+function abrirModal(mesa) {
+  mesaSelecionadaAtual = mesa;
+  formInscricao.classList.remove("hidden");
+  document.getElementById("etapa-pix").classList.add("hidden");
+
+  document.getElementById("inscricao-mesa-id").value = mesa.id;
+  document.getElementById("inscricao-mesa-nome").value = mesa.nome;
+  document.getElementById("inscricao-mesa-sistema").value = mesa.sistema;
+  document.getElementById("modal-mesa-titulo").textContent = `${mesa.nome} (${mesa.sistema})`;
+
+  const boxCredito = document.getElementById("box-usar-credito");
+  const checkCredito = document.getElementById("usar-credito-gratis");
+  checkCredito.checked = false;
+
+  const creditosDisponiveis = obterCreditosNoMestreAtual();
+
+  if (dadosUsuario) {
+    document.getElementById("jogador-nome").value = dadosUsuario.nome || "";
+    document.getElementById("jogador-contato").value = dadosUsuario.contato || "";
+
+    if (creditosDisponiveis > 0) {
+      boxCredito.classList.remove("hidden");
+      document.getElementById("texto-usar-credito").textContent =
+        `Usar 1 sessão grátis com ${mestreAtual.nome} (você tem ${creditosDisponiveis})`;
+    } else {
+      boxCredito.classList.add("hidden");
+    }
+  } else {
+    boxCredito.classList.add("hidden");
+  }
+
+  const inputQtd = document.getElementById("jogador-qtd-vagas");
+  const infoRestantes = document.getElementById("info-vagas-restantes");
+  const vagasRestantes = mesa.filaMax > 0 ? Math.max(1, mesa.filaMax - (mesa.filaCount || 0)) : 10;
+
+  if (inputQtd) {
+    inputQtd.value = 1;
+    inputQtd.max = vagasRestantes;
+  }
+  if (infoRestantes) {
+    infoRestantes.textContent =
+      mesa.filaMax > 0
+        ? `Restam ${vagasRestantes} ${vagasRestantes === 1 ? "vaga disponível" : "vagas disponíveis"} nesta mesa.`
+        : "Você pode inscrever amigos junto com você.";
+  }
+
+  atualizarResumoValorInscricao();
+  modal.classList.remove("hidden");
+}
+
 function fecharModal() {
   modal.classList.add("hidden");
   formInscricao.classList.remove("hidden");
@@ -498,7 +666,7 @@ formInscricao.addEventListener("submit", async (e) => {
 
   const mesaId = document.getElementById("inscricao-mesa-id").value;
 
-try {
+  try {
     const { qtd, usarCredito, valorTotal } = calcularTotalInscricao();
     const maxPermitido = Number(document.getElementById("jogador-qtd-vagas")?.max) || 10;
 
@@ -510,16 +678,16 @@ try {
     const expiraEm = Date.now() + TEMPO_RESERVA_MS;
     const nomeJogador = document.getElementById("jogador-nome").value.trim();
 
-    // 1. Reserva pública com a quantidade de vagas bloqueadas por 24h
     const reservaRef = await addDoc(collection(db, "reservas"), {
+      mestreId: mestreAtual.id,
       mesaId,
       qtdVagas: qtd,
       status: "pendente",
       expiraEm
     });
 
-    // 2. Inscrição completa com o valor total calculado
     await addDoc(collection(db, "inscricoes"), {
+      mestreId: mestreAtual.id,
       mesaId,
       reservaId: reservaRef.id,
       mesaNome: document.getElementById("inscricao-mesa-nome").value,
@@ -541,7 +709,6 @@ try {
 
     carregarMesas();
 
-    // Se o total zerou (ex: 1 vaga usando crédito grátis), não precisa de Pix
     if (valorTotal === 0) {
       mostrarToast("Vaga reservada com sessão grátis! Aguarde a confirmação do Mestre.");
       fecharModal();
@@ -557,13 +724,19 @@ try {
         ? "https://api.whatsapp.com/send"
         : "https://web.whatsapp.com/send";
 
+      const wppNumero = (mestreAtual.whatsapp || "").replace(/\D/g, "");
       const btnWpp = document.getElementById("btn-enviar-comprovante-wpp");
       if (btnWpp) {
-        btnWpp.href = `${baseUrlWpp}?phone=${SEU_WHATSAPP}&text=${msgWpp}`;
+        if (wppNumero) {
+          btnWpp.href = `${baseUrlWpp}?phone=${wppNumero}&text=${msgWpp}`;
+          btnWpp.classList.remove("hidden");
+        } else {
+          btnWpp.classList.add("hidden");
+        }
       }
 
       document.getElementById("pix-valor-texto").textContent = formatarMoeda(valorTotal);
-      document.getElementById("pix-chave-input").value = CHAVE_PIX;
+      document.getElementById("pix-chave-input").value = mestreAtual.chavePix || "";
 
       formInscricao.classList.add("hidden");
       document.getElementById("etapa-pix").classList.remove("hidden");
@@ -579,8 +752,10 @@ try {
 });
 
 document.getElementById("btn-copiar-pix")?.addEventListener("click", async () => {
+  const chave = mestreAtual?.chavePix || "";
+  if (!chave) return;
   try {
-    await navigator.clipboard.writeText(CHAVE_PIX);
+    await navigator.clipboard.writeText(chave);
     mostrarToast("Chave Pix copiada!");
   } catch {
     mostrarToast("Copie a chave manualmente no campo.", "erro");
@@ -598,6 +773,7 @@ formCustom.addEventListener("submit", async (e) => {
 
   try {
     await addDoc(collection(db, "pedidos_custom"), {
+      mestreId: mestreAtual.id,
       aceiteTermos: true,
       responsavel: document.getElementById("custom-nome").value.trim(),
       contato: document.getElementById("custom-contato").value.trim(),
@@ -609,7 +785,7 @@ formCustom.addEventListener("submit", async (e) => {
       criadoEm: serverTimestamp()
     });
 
-    mostrarToast("Pedido de mesa custom enviado! Entrarei em contato em breve.");
+    mostrarToast("Pedido de mesa custom enviado! O Mestre entrará em contato em breve.");
     formCustom.reset();
   } catch (erro) {
     console.error("Erro no pedido custom:", erro);
@@ -620,57 +796,47 @@ formCustom.addEventListener("submit", async (e) => {
   }
 });
 
-// === 6. MODAL DE TERMOS E SEGURANÇA ===
+// === 6. MODAIS DE TERMOS E REDES ===
 const modalTermos = document.getElementById("modal-termos");
-
-function abrirModalTermos() {
-  if (modalTermos) modalTermos.classList.remove("hidden");
-}
-
-function fecharModalTermos() {
-  if (modalTermos) modalTermos.classList.add("hidden");
-}
-
 document.querySelectorAll(".btn-abrir-termos").forEach((btn) => {
-  btn.addEventListener("click", abrirModalTermos);
+  btn.addEventListener("click", () => modalTermos?.classList.remove("hidden"));
 });
-
 if (modalTermos) {
-  document.getElementById("fechar-modal-termos")?.addEventListener("click", fecharModalTermos);
-  document.getElementById("btn-ok-termos")?.addEventListener("click", fecharModalTermos);
+  document.getElementById("fechar-modal-termos")?.addEventListener("click", () => modalTermos.classList.add("hidden"));
+  document.getElementById("btn-ok-termos")?.addEventListener("click", () => modalTermos.classList.add("hidden"));
   modalTermos.addEventListener("click", (e) => {
-    if (e.target === modalTermos) fecharModalTermos();
+    if (e.target === modalTermos) modalTermos.classList.add("hidden");
   });
 }
 
-// === 7. MODAL DE REDES & LINKS ===
 const modalRedes = document.getElementById("modal-redes");
-
 document.querySelectorAll(".btn-abrir-redes").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    if (modalRedes) modalRedes.classList.remove("hidden");
-  });
+  btn.addEventListener("click", () => modalRedes?.classList.remove("hidden"));
 });
-
 if (modalRedes) {
-  document.getElementById("fechar-modal-redes")?.addEventListener("click", () => {
-    modalRedes.classList.add("hidden");
-  });
+  document.getElementById("fechar-modal-redes")?.addEventListener("click", () => modalRedes.classList.add("hidden"));
   modalRedes.addEventListener("click", (e) => {
     if (e.target === modalRedes) modalRedes.classList.add("hidden");
   });
 }
 
-document.getElementById("btn-copiar-discord")?.addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText("@turtlef14");
-    mostrarToast("Discord (@turtlef14) copiado!");
-  } catch {
-    mostrarToast("Discord: @turtlef14");
-  }
-});
-
+// === INICIALIZAÇÃO ===
 async function iniciarHome() {
+  const slug = obterSlugDaUrl();
+  mestreAtual = await buscarMestrePorSlug(slug);
+
+  if (!mestreAtual) {
+    listaMesasEl.innerHTML = `
+      <div class="custom-box" style="text-align: center;">
+        <h3>Mestre não encontrado</h3>
+        <p class="status-msg" style="margin: 10px 0 18px;">O perfil "${slug}" não existe ou está inativo.</p>
+        <a href="./index.html" class="btn btn-primary">Ver todos os Mestres</a>
+      </div>`;
+    return;
+  }
+
+  configFidelidade = obterConfigFidelidade(mestreAtual);
+  aplicarPerfilDoMestre(mestreAtual);
   await carregarSistemasBanco();
   await carregarMesas();
 }
