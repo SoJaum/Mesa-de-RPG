@@ -34,6 +34,9 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+import { formatarDataEvento, gerarLinkGoogleAgenda } from "../core/eventos.js";
+import { gerarCarrosselEvento } from "../core/gerador-posts.js";
+
 const telaLogin = document.getElementById("tela-login");
 const painelAdmin = document.getElementById("painel-admin");
 const formMesa = document.getElementById("form-mesa");
@@ -209,6 +212,7 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
 async function carregarTudo() {
   await carregarBadgesAdmin();
   carregarMinhaPagina();
+  carregarEventosAdmin();
   carregarMesasAdmin();
   carregarFila();
   carregarPedidosCustom();
@@ -288,6 +292,7 @@ formMesa.addEventListener("submit", async (e) => {
     filaCount: Number(document.getElementById("mesa-fila").value),
     filaMax: Number(document.getElementById("mesa-fila-max").value),
     imagem: inputBase64Img.value,
+    eventoId: document.getElementById("mesa-evento")?.value || "",
     descricao: document.getElementById("mesa-descricao").value.trim()
   };
 
@@ -322,6 +327,8 @@ function preencherEdicao(m) {
   document.getElementById("mesa-valor").value = m.valor ?? 0;
   document.getElementById("mesa-fila").value = m.filaCount ?? 0;
   document.getElementById("mesa-fila-max").value = m.filaMax ?? 6;
+  const selEv = document.getElementById("mesa-evento");
+  if (selEv) selEv.value = m.eventoId || "";
   inputArquivoImg.value = "";
   inputBase64Img.value = m.imagem || "";
   if (m.imagem) {
@@ -1229,3 +1236,200 @@ document.getElementById("btn-migrar-jaum")?.addEventListener("click", async () =
     mostrarToast("Erro durante a migração.", "erro");
   }
 });
+// === 11. EVENTOS COLABORATIVOS + GERADOR DE POSTS ===
+const formEvento = document.getElementById("form-evento");
+const formEventoTitulo = document.getElementById("form-evento-titulo");
+const btnCancelarEvEdit = document.getElementById("btn-cancelar-ev-edit");
+const listaEventosEl = document.getElementById("admin-lista-eventos");
+const selectMesaEvento = document.getElementById("mesa-evento");
+
+const modalPosts = document.getElementById("modal-posts-insta");
+const previewPostsGrid = document.getElementById("preview-posts-grid");
+let slidesGeradosAtual = [];
+
+document.getElementById("fechar-modal-posts")?.addEventListener("click", () => {
+  modalPosts?.classList.add("hidden");
+});
+modalPosts?.addEventListener("click", (e) => {
+  if (e.target === modalPosts) modalPosts.classList.add("hidden");
+});
+
+document.getElementById("btn-baixar-todos-posts")?.addEventListener("click", () => {
+  slidesGeradosAtual.forEach((s, idx) => {
+    setTimeout(() => {
+      const a = document.createElement("a");
+      a.href = s.dataUrl;
+      a.download = s.nomeArquivo;
+      a.click();
+    }, idx * 250);
+  });
+});
+
+async function carregarEventosAdmin() {
+  if (!listaEventosEl) return;
+  try {
+    const [snapEv, snapMesas, snapMestres] = await Promise.all([
+      getDocs(collection(db, "eventos")),
+      getDocs(collection(db, "mesas")),
+      getDocs(collection(db, "mestres"))
+    ]);
+
+    const mapaMestres = {};
+    snapMestres.forEach((d) => {
+      mapaMestres[d.id] = d.data().nome || d.id;
+    });
+
+    const todasMesas = snapMesas.docs.map((d) => ({
+      id: d.id,
+      ...d.data(),
+      mestreNome: mapaMestres[d.data().mestreId] || d.data().mestreId
+    }));
+
+    const eventos = snapEv.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.data || "").localeCompare(b.data || ""));
+
+    // Atualiza o select de eventos no formulário de mesas
+    if (selectMesaEvento) {
+      const valorAtual = selectMesaEvento.value;
+      selectMesaEvento.innerHTML = `<option value="">Nenhum evento (mesa avulsa)</option>`;
+      eventos
+        .filter((ev) => ev.ativo !== false)
+        .forEach((ev) => {
+          const opt = document.createElement("option");
+          opt.value = ev.id;
+          opt.textContent = `${ev.titulo} (${formatarDataEvento(ev.data)})`;
+          selectMesaEvento.appendChild(opt);
+        });
+      selectMesaEvento.value = valorAtual;
+    }
+
+    listaEventosEl.innerHTML = "";
+    if (eventos.length === 0) {
+      listaEventosEl.innerHTML = `<p class="status-msg">Nenhum evento criado ainda.</p>`;
+      return;
+    }
+
+    eventos.forEach((ev) => {
+      const mesasDoEvento = todasMesas.filter((m) => m.eventoId === ev.id && m.ativa !== false);
+      const podeGerenciar = isSuperAdmin || ev.criadorMestreId === mestreLogado?.id;
+      const urlPublica = `${window.location.origin}${window.location.pathname.replace("admin.html", "")}evento.html?e=${ev.id}`;
+      const linkAgenda = gerarLinkGoogleAgenda(ev, mesasDoEvento, urlPublica);
+
+      const item = document.createElement("div");
+      item.className = `admin-card ${ev.ativo === false ? "inativa" : ""}`;
+      item.innerHTML = `
+        <div style="flex: 1;">
+          <strong>${ev.titulo}</strong>
+          <span class="badge-mini">${formatarDataEvento(ev.data)} • ${ev.horaInicio || "14:00"}–${ev.horaFim || "19:00"}</span>
+          <span class="badge-mini">${mesasDoEvento.length} ${mesasDoEvento.length === 1 ? "mesa" : "mesas"}</span>
+          <span class="badge-mini">${ev.ativo === false ? "Oculto" : "Ativo"}</span>
+          <p class="status-msg">Local: ${ev.local || "-"} | Criado por: ${mapaMestres[ev.criadorMestreId] || ev.criadorMestreId}</p>
+        </div>
+        <div class="admin-card-actions" style="flex-wrap: wrap;">
+          <button class="btn btn-primary btn-gerar-posts">Gerar Posts Insta</button>
+          <a href="${linkAgenda}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">Google Agenda</a>
+          ${
+            podeGerenciar
+              ? `<button class="btn btn-outline btn-editar-ev">Editar</button>
+                 <button class="btn btn-outline btn-toggle-ev">${ev.ativo === false ? "Ativar" : "Ocultar"}</button>
+                 <button class="btn btn-outline btn-excluir-ev">Excluir</button>`
+              : ""
+          }
+        </div>
+      `;
+
+      item.querySelector(".btn-gerar-posts").addEventListener("click", async () => {
+        mostrarToast("Gerando slides do carrossel...");
+        slidesGeradosAtual = await gerarCarrosselEvento(ev, mesasDoEvento);
+        previewPostsGrid.innerHTML = "";
+
+        slidesGeradosAtual.forEach((slide) => {
+          const box = document.createElement("div");
+          box.style.cssText = "background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px;";
+          box.innerHTML = `
+            <img src="${slide.dataUrl}" alt="${slide.titulo}" style="width: 100%; border-radius: 6px;" />
+            <small class="status-msg">${slide.titulo}</small>
+            <a href="${slide.dataUrl}" download="${slide.nomeArquivo}" class="btn btn-outline" style="text-align: center; font-size: 0.8rem; padding: 6px;">Baixar PNG</a>
+          `;
+          previewPostsGrid.appendChild(box);
+        });
+
+        modalPosts.classList.remove("hidden");
+      });
+
+      item.querySelector(".btn-editar-ev")?.addEventListener("click", () => {
+        document.getElementById("evento-id-edit").value = ev.id;
+        document.getElementById("ev-titulo").value = ev.titulo || "";
+        document.getElementById("ev-data").value = ev.data || "";
+        document.getElementById("ev-inicio").value = ev.horaInicio || "14:00";
+        document.getElementById("ev-fim").value = ev.horaFim || "19:00";
+        document.getElementById("ev-local").value = ev.local || "";
+        document.getElementById("ev-descricao").value = ev.descricao || "";
+        formEventoTitulo.textContent = `Editando Evento: ${ev.titulo}`;
+        btnCancelarEvEdit.classList.remove("hidden");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+
+      item.querySelector(".btn-toggle-ev")?.addEventListener("click", async () => {
+        await updateDoc(doc(db, "eventos", ev.id), { ativo: ev.ativo === false });
+        carregarEventosAdmin();
+      });
+
+      item.querySelector(".btn-excluir-ev")?.addEventListener("click", async () => {
+        if (!confirm(`Excluir o evento "${ev.titulo}"?`)) return;
+        await deleteDoc(doc(db, "eventos", ev.id));
+        mostrarToast("Evento excluído.");
+        carregarEventosAdmin();
+      });
+
+      listaEventosEl.appendChild(item);
+    });
+  } catch (erro) {
+    console.error("Erro ao carregar eventos:", erro);
+  }
+}
+
+formEvento?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!mestreLogado) return;
+
+  const idEdit = document.getElementById("evento-id-edit").value;
+  const dados = {
+    titulo: document.getElementById("ev-titulo").value.trim(),
+    data: document.getElementById("ev-data").value,
+    horaInicio: document.getElementById("ev-inicio").value,
+    horaFim: document.getElementById("ev-fim").value,
+    local: document.getElementById("ev-local").value.trim(),
+    descricao: document.getElementById("ev-descricao").value.trim()
+  };
+
+  try {
+    if (idEdit) {
+      await updateDoc(doc(db, "eventos", idEdit), dados);
+      mostrarToast("Evento atualizado!");
+    } else {
+      await addDoc(collection(db, "eventos"), {
+        ...dados,
+        criadorMestreId: mestreLogado.id,
+        ativo: true,
+        criadoEm: serverTimestamp()
+      });
+      mostrarToast("Evento criado! Agora os mestres já podem vincular mesas a ele.");
+    }
+    resetarFormEvento();
+    carregarEventosAdmin();
+  } catch (erro) {
+    console.error("Erro ao salvar evento:", erro);
+    mostrarToast("Erro ao salvar evento.", "erro");
+  }
+});
+
+function resetarFormEvento() {
+  formEvento.reset();
+  document.getElementById("evento-id-edit").value = "";
+  formEventoTitulo.textContent = "Criar Novo Evento";
+  btnCancelarEvEdit.classList.add("hidden");
+}
+
+btnCancelarEvEdit?.addEventListener("click", resetarFormEvento);

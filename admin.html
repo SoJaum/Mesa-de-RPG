@@ -53,6 +53,7 @@
         <button class="tab-btn" data-tab="tab-jogadores">Jogadores</button>
         <button class="tab-btn" data-tab="tab-badges">Badges</button>
         <button class="tab-btn" data-tab="tab-financeiro">Financeiro</button>
+        <button class="tab-btn" data-tab="tab-eventos">Eventos</button>
         <button class="tab-btn hidden" id="btn-tab-mestres" data-tab="tab-mestres">Mestres (Admin)</button>
       </div>
 
@@ -98,6 +99,13 @@
             <div class="input-group">
               <label for="mesa-dia">Dia da Semana / Horário *</label>
               <input type="text" id="mesa-dia" required placeholder="Ex: Sábados às 19h" />
+            </div>
+
+            <div class="input-group">
+              <label for="mesa-evento">Vincular a um Evento (opcional)</label>
+              <select id="mesa-evento">
+                <option value="">Nenhum evento (mesa avulsa)</option>
+              </select>
             </div>
 
             <div class="input-group">
@@ -419,7 +427,76 @@
           <p class="status-msg">Carregando mestres...</p>
         </div>
       </section>
+
+      <!-- ABA EVENTOS -->
+      <section id="tab-eventos" class="tab-content hidden">
+        <div class="custom-box" style="margin-bottom: 28px;">
+          <h2 id="form-evento-titulo">Criar Novo Evento</h2>
+          <p class="status-msg" style="margin: 6px 0 16px;">
+            Qualquer mestre pode criar um evento e os outros mestres podem vincular suas mesas a ele.
+          </p>
+
+          <form id="form-evento" class="form-grid">
+            <input type="hidden" id="evento-id-edit" />
+
+            <div class="input-group">
+              <label for="ev-titulo">Nome do Evento *</label>
+              <input type="text" id="ev-titulo" required placeholder="Ex: Especial de Terror na Toca" />
+            </div>
+
+            <div class="input-group">
+              <label for="ev-data">Data *</label>
+              <input type="date" id="ev-data" required />
+            </div>
+
+            <div class="input-group">
+              <label for="ev-inicio">Horário de Início *</label>
+              <input type="time" id="ev-inicio" value="14:00" required />
+            </div>
+
+            <div class="input-group">
+              <label for="ev-fim">Horário de Término *</label>
+              <input type="time" id="ev-fim" value="19:00" required />
+            </div>
+
+            <div class="input-group full-width">
+              <label for="ev-local">Local ou Link *</label>
+              <input type="text" id="ev-local" required placeholder="Ex: Toca do Corvo (Curitiba) ou Discord Oficial" />
+            </div>
+
+            <div class="input-group full-width">
+              <label for="ev-descricao">Descrição do Evento</label>
+              <textarea id="ev-descricao" rows="2" placeholder="Detalhes sobre o encontro, premiações ou regras..."></textarea>
+            </div>
+
+            <div class="full-width admin-form-actions">
+              <button type="submit" class="btn btn-primary">Salvar Evento</button>
+              <button type="button" class="btn btn-outline hidden" id="btn-cancelar-ev-edit">Cancelar Edição</button>
+            </div>
+          </form>
+        </div>
+
+        <h3 style="margin-bottom: 16px;">Eventos Cadastrados</h3>
+        <div id="admin-lista-eventos" class="admin-list">
+          <p class="status-msg">Carregando eventos...</p>
+        </div>
+      </section>
     </main>
+  </div>
+
+  <!-- MODAL GERADOR DE POSTS INSTAGRAM -->
+  <div id="modal-posts-insta" class="modal hidden">
+    <div class="modal-content" style="max-width: 780px; max-height: 90vh; overflow-y: auto;">
+      <button class="modal-close" id="fechar-modal-posts">&times;</button>
+      <h3>Carrossel para Instagram (1080×1350)</h3>
+      <p class="modal-subtitle">Baixe os slides prontos para postar no feed.</p>
+
+      <div style="margin-bottom: 16px;">
+        <button type="button" id="btn-baixar-todos-posts" class="btn btn-primary">Baixar Todos os Slides</button>
+      </div>
+
+      <div id="preview-posts-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px;"></div>
+    </div>
   </div>
 
   <div id="toast" class="toast hidden"></div>

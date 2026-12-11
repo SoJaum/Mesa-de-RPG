@@ -2,6 +2,7 @@ import { db, auth } from "../core/firebase-config.js";
 import { listarMestresAtivos, obterConfigFidelidade } from "../core/mestres.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { listarEventosAtivos, formatarDataEvento } from "../core/eventos.js";
 
 const gridMestresEl = document.getElementById("grid-mestres");
 const inputBusca = document.getElementById("busca-mestre");
@@ -88,8 +89,13 @@ if (inputBusca) {
 }
 
 async function iniciarHub() {
-  todosOsMestres = await listarMestresAtivos();
-  renderizarMestres();
+  await Promise.all([
+    carregarEventosHub(),
+    (async () => {
+      todosOsMestres = await listarMestresAtivos();
+      renderizarMestres();
+    })()
+  ]);
 }
 
 // === MODAL DE TERMOS ===
@@ -108,6 +114,45 @@ if (modalTermos) {
   });
   modalTermos.addEventListener("click", (e) => {
     if (e.target === modalTermos) modalTermos.classList.add("hidden");
+  });
+}
+
+async function carregarEventosHub() {
+  const secEventos = document.getElementById("sec-eventos");
+  const gridEventos = document.getElementById("grid-eventos-hub");
+  if (!secEventos || !gridEventos) return;
+
+  const eventos = await listarEventosAtivos();
+  if (eventos.length === 0) {
+    secEventos.classList.add("hidden");
+    return;
+  }
+
+  secEventos.classList.remove("hidden");
+  gridEventos.innerHTML = "";
+
+  eventos.forEach((ev) => {
+    const card = document.createElement("article");
+    card.className = "card-mestre";
+    card.innerHTML = `
+      <div>
+        <span class="badge-mini" style="color: var(--accent-hover); border-color: var(--accent);">
+          📅 ${formatarDataEvento(ev.data)} • ${ev.horaInicio || "14:00"}–${ev.horaFim || "19:00"}
+        </span>
+        <h3 style="margin-top: 10px; font-size: 1.2rem;">${ev.titulo}</h3>
+        <span class="card-mestre-sub">📍 ${ev.local || "Online"}</span>
+      </div>
+
+      <p class="card-mestre-bio">${ev.descricao || "Encontro especial com mesas de vários mestres da guilda."}</p>
+
+      <div class="card-mestre-footer">
+        <span class="status-msg" style="font-size: 0.78rem;">Evento Colaborativo</span>
+        <a href="./evento.html?e=${encodeURIComponent(ev.id)}" class="btn btn-primary">
+          Ver Mesas →
+        </a>
+      </div>
+    `;
+    gridEventos.appendChild(card);
   });
 }
 

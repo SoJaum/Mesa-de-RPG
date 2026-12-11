@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Evento de RPG — Taverna dos Mestres</title>
+  <link rel="stylesheet" href="./css/base.css" />
+  <link rel="stylesheet" href="./css/public.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="container">
+      <nav class="top-nav">
+        <a href="./index.html" class="brand">← <span>Hub</span></a>
+        <div class="nav-links">
+          <a href="#mesas-evento" class="nav-link">Mesas do Evento</a>
+          <a href="./index.html" class="nav-link">Mestres</a>
+        </div>
+        <a href="./perfil.html" id="nav-perfil" class="btn btn-outline">Minha Conta / Badges</a>
+      </nav>
+
+      <div class="hero-content">
+        <span id="ev-eyebrow" class="hero-eyebrow">✦ Evento Especial de RPG</span>
+        <h1 id="ev-titulo-pagina">Carregando evento...</h1>
+        <p id="ev-desc-pagina"></p>
+
+        <div class="hero-actions" style="margin-top: 20px;">
+          <a id="btn-google-agenda" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary hidden">
+            📅 Salvar no Google Agenda
+          </a>
+          <a href="#mesas-evento" class="btn btn-outline">Ver Aventuras</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="mesas-evento" class="section">
+      <div class="section-header">
+        <h2>Mesas Confirmadas no Evento</h2>
+      </div>
+
+      <div id="grid-mesas-evento" class="grid-mesas">
+        <p class="status-msg">Carregando mesas...</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-content">
+      <p class="footer-disclaimer">
+        Plataforma de mestres independentes de RPG. Todos os nomes, sistemas e marcas citados pertencem aos seus respectivos criadores e editoras, sem vínculo oficial.
+      </p>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast hidden"></div>
+  <script type="module" src="./js/pages/evento.js"></script>
+</body>
+</html>
