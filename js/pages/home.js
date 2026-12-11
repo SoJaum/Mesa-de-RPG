@@ -488,10 +488,15 @@ formInscricao.addEventListener("submit", async (e) => {
         `Olá! Acabei de fazer o Pix para a mesa "${nomeMesa}" (Jogador: ${nomeJogador}). Segue o comprovante:`
       );
 
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      const baseUrlWpp = isMobile
+        ? "https://api.whatsapp.com/send"
+        : "https://web.whatsapp.com/send";
+
       const btnWpp = document.getElementById("btn-enviar-comprovante-wpp");
       if (btnWpp) {
-  btnWpp.href = `https://api.whatsapp.com/send?phone=${SEU_WHATSAPP}&text=${msgWpp}`;
-}
+        btnWpp.href = `${baseUrlWpp}?phone=${SEU_WHATSAPP}&text=${msgWpp}`;
+      }
 
       document.getElementById("pix-valor-texto").textContent = formatarMoeda(mesaSelecionadaAtual?.valor || 0);
       document.getElementById("pix-chave-input").value = CHAVE_PIX;
