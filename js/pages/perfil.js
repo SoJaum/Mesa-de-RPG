@@ -1,5 +1,5 @@
 import { db, auth } from "../core/firebase-config.js";
-import { BADGES, META_SESSAO_GRATIS } from "../core/gamificacao.js";
+import { META_SESSAO_GRATIS, carregarBadgesMapa, renderizarMidiaBadge } from "../core/gamificacao.js";
 import { mostrarToast } from "../core/ui.js";
 import {
   createUserWithEmailAndPassword,
@@ -111,7 +111,11 @@ onAuthStateChanged(auth, async (user) => {
   dashSection.classList.remove("hidden");
   btnSair.classList.remove("hidden");
 
-  const snap = await getDoc(doc(db, "usuarios", user.uid));
+  const [snap, mapaBadges] = await Promise.all([
+    getDoc(doc(db, "usuarios", user.uid)),
+    carregarBadgesMapa()
+  ]);
+
   if (!snap.exists()) return;
 
   const dados = snap.data();
@@ -139,11 +143,18 @@ onAuthStateChanged(auth, async (user) => {
     listaBadges.innerHTML = `<p class="status-msg">Jogue sua primeira mesa para desbloquear badges.</p>`;
   } else {
     badges.forEach((id) => {
-      const b = BADGES[id];
+      const b = mapaBadges[id];
       if (!b) return;
       const el = document.createElement("div");
-      el.className = "admin-card";
-      el.innerHTML = `<span>${b.icone} <strong>${b.nome}</strong> — <small>${b.desc}</small></span>`;
+      el.className = "badge-card";
+      el.innerHTML = `
+        <div class="badge-card-media">${renderizarMidiaBadge(b, 48)}</div>
+        <div class="badge-card-info">
+          <strong>${b.nome}</strong>
+          <p class="badge-desc">${b.desc}</p>
+          ${b.lore ? `<p class="badge-lore">"${b.lore}"</p>` : ""}
+        </div>
+      `;
       listaBadges.appendChild(el);
     });
   }

@@ -1,5 +1,6 @@
 import { db, auth } from "../core/firebase-config.js";
 import { mostrarToast, formatarMoeda } from "../core/ui.js";
+import { carregarBadgesMapa, renderizarMidiaBadge } from "../core/gamificacao.js";
 import { SISTEMAS } from "../core/sistemas.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
@@ -18,6 +19,7 @@ import {
 // Estado
 let todasAsMesas = [];
 let todosOsSistemas = [...SISTEMAS];
+let mapaBadges = {};
 let filtroAtual = "Todos";
 let filtroSistema = "Todos";
 let termoBusca = "";
@@ -119,18 +121,70 @@ function abrirDetalheMarquee(sis) {
   marqueeDetalheEl.classList.remove("hidden");
 }
 
-// === 2. AUTENTICAÇÃO DO JOGADOR ===
+// === 2. AUTENTICAÇÃO E BADGES NA TELA INICIAL ===
+function renderizarBadgesHome(listaIds = []) {
+  const bar = document.getElementById("home-badges-bar");
+  const detalhe = document.getElementById("home-badge-detalhe");
+  if (!bar) return;
+
+  const badgesValidas = listaIds.map((id) => mapaBadges[id]).filter(Boolean);
+  if (badgesValidas.length === 0) {
+    bar.classList.add("hidden");
+    if (detalhe) detalhe.classList.add("hidden");
+    return;
+  }
+
+  bar.innerHTML = `<span class="home-badges-label">Suas Badges:</span>`;
+  badgesValidas.forEach((b) => {
+    const btn = document.createElement("button");
+    btn.className = "home-badge-pill";
+    btn.title = b.desc;
+    btn.innerHTML = `${renderizarMidiaBadge(b, 24)} <span>${b.nome}</span>`;
+    btn.addEventListener("click", () => {
+      if (!detalhe) return;
+      detalhe.innerHTML = `
+        <div style="display:flex; align-items:center; gap:14px;">
+          ${renderizarMidiaBadge(b, 48)}
+          <div class="sistema-info-texto">
+            <h4>${b.nome}</h4>
+            <p>${b.desc}</p>
+            ${b.lore ? `<p class="badge-lore" style="margin-top:4px;">"${b.lore}"</p>` : ""}
+          </div>
+        </div>
+        <button class="btn btn-outline btn-fechar-badge">&times;</button>
+      `;
+      detalhe.querySelector(".btn-fechar-badge").addEventListener("click", () => {
+        detalhe.classList.add("hidden");
+      });
+      detalhe.classList.remove("hidden");
+    });
+    bar.appendChild(btn);
+  });
+
+  bar.classList.remove("hidden");
+}
+
 onAuthStateChanged(auth, async (user) => {
   usuarioLogado = user;
   if (user) {
-    const snap = await getDoc(doc(db, "usuarios", user.uid));
+    const [snap, badgesCarregadas] = await Promise.all([
+      getDoc(doc(db, "usuarios", user.uid)),
+      Object.keys(mapaBadges).length ? Promise.resolve(mapaBadges) : carregarBadgesMapa()
+    ]);
+    mapaBadges = badgesCarregadas;
+
     if (snap.exists()) {
       dadosUsuario = snap.data();
       navPerfil.textContent = `👤 ${dadosUsuario.nome}`;
+      renderizarBadgesHome(dadosUsuario.badges || []);
+    } else {
+      dadosUsuario = null;
+      renderizarBadgesHome([]);
     }
   } else {
     dadosUsuario = null;
     navPerfil.textContent = "Minha Conta / Badges";
+    renderizarBadgesHome([]);
   }
 });
 

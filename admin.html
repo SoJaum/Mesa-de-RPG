@@ -49,6 +49,7 @@
         <button class="tab-btn" data-tab="tab-fila">Fila de Inscrições</button>
         <button class="tab-btn" data-tab="tab-custom">Pedidos Custom</button>
         <button class="tab-btn" data-tab="tab-jogadores">Jogadores</button>
+        <button class="tab-btn" data-tab="tab-badges">Badges</button>
       </div>
 
       <!-- ABA 1: MESAS -->
@@ -190,6 +191,54 @@
         <h3 style="margin-bottom: 16px;">Sistemas Adicionados pelo Painel</h3>
         <div id="admin-lista-sistemas" class="admin-list">
           <p class="status-msg">Carregando sistemas...</p>
+        </div>
+      </section>
+
+      <!-- ABA 6: CRIADOR DE BADGES -->
+      <section id="tab-badges" class="tab-content hidden">
+        <div class="custom-box" style="margin-bottom: 32px;">
+          <h2 id="form-badge-titulo">Criar Nova Badge</h2>
+          <form id="form-badge" class="form-grid" style="margin-top: 16px;">
+            <input type="hidden" id="badge-id-edit" />
+
+            <div class="input-group">
+              <label for="badge-nome">Nome da Badge *</label>
+              <input type="text" id="badge-nome" required placeholder="Ex: Sobrevivente da Névoa" />
+            </div>
+
+            <div class="input-group">
+              <label for="badge-sessoes">Desbloqueio Automático (sessões)</label>
+              <input type="number" id="badge-sessoes" min="0" value="0" />
+              <small class="status-msg">Deixe 0 para entregar apenas manualmente.</small>
+            </div>
+
+            <div class="input-group full-width">
+              <label for="badge-imagem-arquivo">Arte da Badge (PNG/WebP/JPG) *</label>
+              <input type="file" id="badge-imagem-arquivo" accept="image/*" />
+              <input type="hidden" id="badge-imagem-base64" />
+              <img id="preview-badge-imagem" class="hidden" alt="Preview Badge" style="margin-top: 8px; width: 72px; height: 72px; object-fit: contain; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); padding: 4px;" />
+            </div>
+
+            <div class="input-group full-width">
+              <label for="badge-desc">Descrição Curta *</label>
+              <input type="text" id="badge-desc" required placeholder="Ex: Sobreviveu a uma missão de alto risco." />
+            </div>
+
+            <div class="input-group full-width">
+              <label for="badge-lore">Lore (opcional)</label>
+              <textarea id="badge-lore" rows="2" placeholder="Frase temática ou história por trás da conquista..."></textarea>
+            </div>
+
+            <div class="full-width admin-form-actions">
+              <button type="submit" class="btn btn-primary">Salvar Badge</button>
+              <button type="button" class="btn btn-outline hidden" id="btn-cancelar-badge-edit">Cancelar Edição</button>
+            </div>
+          </form>
+        </div>
+
+        <h3 style="margin-bottom: 16px;">Badges Criadas</h3>
+        <div id="admin-lista-badges" class="admin-list">
+          <p class="status-msg">Carregando badges...</p>
         </div>
       </section>
     </main>

@@ -1,5 +1,10 @@
 import { db, auth } from "../core/firebase-config.js";
-import { META_SESSAO_GRATIS, calcularNovasBadges } from "../core/gamificacao.js";
+import {
+  META_SESSAO_GRATIS,
+  carregarBadgesMapa,
+  calcularNovasBadges,
+  renderizarMidiaBadge
+} from "../core/gamificacao.js";
 import { mostrarToast, formatarMoeda } from "../core/ui.js";
 import {
   signInWithEmailAndPassword,
@@ -17,6 +22,7 @@ import {
   query,
   orderBy,
   arrayUnion,
+  arrayRemove,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -34,6 +40,32 @@ const listaJogadoresEl = document.getElementById("admin-lista-jogadores");
 const inputArquivoImg = document.getElementById("mesa-imagem-arquivo");
 const inputBase64Img = document.getElementById("mesa-imagem-base64");
 const previewImg = document.getElementById("preview-imagem");
+
+let mapaBadges = {};
+
+function comprimirImagemBadge(arquivo, maxTamanho = 200, qualidade = 0.85) {
+  return new Promise((resolve, reject) => {
+    const leitor = new FileReader();
+    leitor.readAsDataURL(arquivo);
+    leitor.onload = (e) => {
+      const img = new Image();
+      img.src = e.target.result;
+      img.onload = () => {
+        const escala = Math.min(1, maxTamanho / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = img.width * escala;
+        canvas.height = img.height * escala;
+
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        // WebP mantém transparência do PNG e fica bem leve
+        resolve(canvas.toDataURL("image/webp", qualidade));
+      };
+      img.onerror = reject;
+    };
+    leitor.onerror = reject;
+  });
+}
 
 function comprimirImagem(arquivo, maxLargura = 600, qualidade = 0.75) {
   return new Promise((resolve, reject) => {
@@ -73,9 +105,11 @@ inputArquivoImg.addEventListener("change", async (e) => {
   }
 });
 
+const EMAIL_MESTRE = "contato.jaumdev@gmail.com";
+
 // === AUTH ===
 onAuthStateChanged(auth, (user) => {
-  if (user) {
+  if (user && user.email.toLowerCase() === EMAIL_MESTRE) {
     telaLogin.classList.add("hidden");
     painelAdmin.classList.remove("hidden");
     document.getElementById("admin-email-info").textContent = `Logado como: ${user.email}`;
@@ -83,17 +117,26 @@ onAuthStateChanged(auth, (user) => {
   } else {
     telaLogin.classList.remove("hidden");
     painelAdmin.classList.add("hidden");
+
+    // Se alguém logado como jogador tentar abrir o admin.html
+    if (user) {
+      mostrarToast("Acesso restrito. Esta conta não tem permissão de Mestre.", "erro");
+    }
   }
 });
 
 document.getElementById("form-login").addEventListener("submit", async (e) => {
   e.preventDefault();
+  const email = document.getElementById("login-email").value.trim().toLowerCase();
+  const senha = document.getElementById("login-senha").value;
+
+  if (email !== EMAIL_MESTRE) {
+    mostrarToast("Acesso negado. Apenas o e-mail do Mestre pode entrar aqui.", "erro");
+    return;
+  }
+
   try {
-    await signInWithEmailAndPassword(
-      auth,
-      document.getElementById("login-email").value.trim(),
-      document.getElementById("login-senha").value
-    );
+    await signInWithEmailAndPassword(auth, email, senha);
     e.target.reset();
   } catch (erro) {
     console.error("Erro Login Admin:", erro.code, erro.message);
@@ -113,7 +156,8 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
   });
 });
 
-function carregarTudo() {
+async function carregarTudo() {
+  await carregarBadgesAdmin();
   carregarMesasAdmin();
   carregarFila();
   carregarPedidosCustom();
@@ -260,7 +304,7 @@ async function registrarSessaoConcluida(userId, mesaNome, sistema, usouCredito =
   if (usouCredito && novosCreditos > 0) novosCreditos -= 1;
   if (novasSessoes % META_SESSAO_GRATIS === 0) novosCreditos += 1;
 
-  const badges = calcularNovasBadges(novasSessoes, dados.badges || []);
+  const badges = calcularNovasBadges(novasSessoes, dados.badges || [], mapaBadges);
 
   await updateDoc(userRef, {
     sessoesJogadas: novasSessoes,
@@ -379,21 +423,50 @@ async function carregarJogadores() {
       return;
     }
 
+    const listaTodasBadges = Object.values(mapaBadges);
+    const opcoesBadges = listaTodasBadges.length
+      ? listaTodasBadges.map((b) => `<option value="${b.id}">${b.nome}</option>`).join("")
+      : `<option value="">Crie uma badge primeiro</option>`;
+
     snap.forEach((docSnap) => {
       const u = docSnap.data();
+      const badgesDoJogador = u.badges || [];
+
+      const badgesHtml = badgesDoJogador.length
+        ? badgesDoJogador
+            .map((id) => {
+              const b = mapaBadges[id];
+              if (!b) return "";
+              return `<span class="badge-mini" style="display:inline-flex;align-items:center;gap:5px;" title="${b.desc}">
+                ${renderizarMidiaBadge(b, 18)} ${b.nome}
+                <button class="btn-rm-badge" data-badge="${id}" style="background:none;border:none;color:var(--accent-hover);cursor:pointer;margin-left:2px;font-weight:bold;">&times;</button>
+              </span>`;
+            })
+            .join("")
+        : `<span class="status-msg">Sem badges</span>`;
+
       const item = document.createElement("div");
       item.className = "admin-card";
       item.innerHTML = `
-        <div>
+        <div style="flex: 1; min-width: 240px;">
           <strong>${u.nome}</strong> <span class="badge-mini">${u.contato}</span>
           <p class="status-msg">
             Sessões: <strong>${u.sessoesJogadas || 0}</strong> |
-            Créditos grátis: <strong>${u.creditosGratis || 0}</strong> |
-            Badges: ${(u.badges || []).length}
+            Créditos grátis: <strong>${u.creditosGratis || 0}</strong>
           </p>
+          <div style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+            ${badgesHtml}
+          </div>
         </div>
-        <div class="admin-card-actions">
+
+        <div class="admin-card-actions" style="flex-direction: column; align-items: flex-end;">
           <button class="btn btn-success btn-add-sessao">+1 Sessão Manual</button>
+          <div style="display: flex; gap: 6px; margin-top: 6px;">
+            <select class="select-badge" style="background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px;">
+              ${opcoesBadges}
+            </select>
+            <button class="btn btn-outline btn-dar-badge" ${listaTodasBadges.length === 0 ? "disabled" : ""}>Dar Badge</button>
+          </div>
         </div>
       `;
 
@@ -402,6 +475,28 @@ async function carregarJogadores() {
         if (!nomeMesa) return;
         const sistema = prompt("Qual sistema?", "RPG");
         await registrarSessaoConcluida(docSnap.id, nomeMesa, sistema || "RPG", false);
+      });
+
+      item.querySelector(".btn-dar-badge").addEventListener("click", async () => {
+        const badgeId = item.querySelector(".select-badge").value;
+        if (!badgeId || !mapaBadges[badgeId]) return;
+        await updateDoc(doc(db, "usuarios", docSnap.id), {
+          badges: arrayUnion(badgeId)
+        });
+        mostrarToast(`Badge "${mapaBadges[badgeId].nome}" entregue para ${u.nome}!`);
+        carregarJogadores();
+      });
+
+      item.querySelectorAll(".btn-rm-badge").forEach((btnRm) => {
+        btnRm.addEventListener("click", async () => {
+          const badgeId = btnRm.dataset.badge;
+          if (!confirm(`Remover a badge "${mapaBadges[badgeId]?.nome}" de ${u.nome}?`)) return;
+          await updateDoc(doc(db, "usuarios", docSnap.id), {
+            badges: arrayRemove(badgeId)
+          });
+          mostrarToast("Badge removida.");
+          carregarJogadores();
+        });
       });
 
       listaJogadoresEl.appendChild(item);
@@ -548,4 +643,150 @@ function resetarFormSistema() {
 
 if (btnCancelarSisEdit) {
   btnCancelarSisEdit.addEventListener("click", resetarFormSistema);
+}
+
+// === 7. CRIADOR DE BADGES ===
+const formBadge = document.getElementById("form-badge");
+const formBadgeTitulo = document.getElementById("form-badge-titulo");
+const btnCancelarBadgeEdit = document.getElementById("btn-cancelar-badge-edit");
+const listaBadgesAdminEl = document.getElementById("admin-lista-badges");
+
+const inputBadgeArquivo = document.getElementById("badge-imagem-arquivo");
+const inputBadgeBase64 = document.getElementById("badge-imagem-base64");
+const previewBadgeImg = document.getElementById("preview-badge-imagem");
+
+if (inputBadgeArquivo) {
+  inputBadgeArquivo.addEventListener("change", async (e) => {
+    const arquivo = e.target.files[0];
+    if (!arquivo) return;
+    try {
+      const base64 = await comprimirImagemBadge(arquivo);
+      inputBadgeBase64.value = base64;
+      previewBadgeImg.src = base64;
+      previewBadgeImg.classList.remove("hidden");
+    } catch (erro) {
+      console.error("Erro ao processar arte da badge:", erro);
+      mostrarToast("Erro ao carregar imagem da badge.", "erro");
+    }
+  });
+}
+
+async function carregarBadgesAdmin() {
+  mapaBadges = await carregarBadgesMapa();
+  if (!listaBadgesAdminEl) return;
+
+  const lista = Object.values(mapaBadges);
+  listaBadgesAdminEl.innerHTML = "";
+
+  if (lista.length === 0) {
+    listaBadgesAdminEl.innerHTML = `<p class="status-msg">Nenhuma badge criada ainda.</p>`;
+    return;
+  }
+
+  lista.forEach((b) => {
+    const item = document.createElement("div");
+    item.className = "admin-card";
+    const metaTexto = b.sessoesMinimas > 0 ? `Auto: ${b.sessoesMinimas} sessões` : "Entrega manual";
+
+    item.innerHTML = `
+      <div style="display: flex; align-items: center; gap: 14px; flex: 1;">
+        <div class="badge-card-media">${renderizarMidiaBadge(b, 44)}</div>
+        <div>
+          <strong>${b.nome}</strong>
+          <span class="badge-mini">${metaTexto}</span>
+          <p class="status-msg">${b.desc || ""}</p>
+          ${b.lore ? `<p class="badge-lore" style="margin-top: 4px;">"${b.lore}"</p>` : ""}
+        </div>
+      </div>
+      <div class="admin-card-actions">
+        <button class="btn btn-outline btn-editar-badge">Editar</button>
+        <button class="btn btn-primary btn-excluir-badge">Excluir</button>
+      </div>
+    `;
+
+    item.querySelector(".btn-editar-badge").addEventListener("click", () => preencherEdicaoBadge(b));
+    item.querySelector(".btn-excluir-badge").addEventListener("click", async () => {
+      if (!confirm(`Excluir a badge "${b.nome}"?`)) return;
+      await deleteDoc(doc(db, "badges", b.id));
+      mostrarToast("Badge excluída.");
+      await carregarBadgesAdmin();
+      carregarJogadores();
+    });
+
+    listaBadgesAdminEl.appendChild(item);
+  });
+}
+
+if (formBadge) {
+  formBadge.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const idEdit = document.getElementById("badge-id-edit").value;
+    const imagem = inputBadgeBase64.value;
+
+    if (!imagem) {
+      mostrarToast("Escolha a imagem da badge.", "erro");
+      return;
+    }
+
+    const dados = {
+      nome: document.getElementById("badge-nome").value.trim(),
+      sessoesMinimas: Number(document.getElementById("badge-sessoes").value) || 0,
+      desc: document.getElementById("badge-desc").value.trim(),
+      lore: document.getElementById("badge-lore").value.trim(),
+      imagem
+    };
+
+    try {
+      if (idEdit) {
+        await updateDoc(doc(db, "badges", idEdit), dados);
+        mostrarToast("Badge atualizada!");
+      } else {
+        await addDoc(collection(db, "badges"), {
+          ...dados,
+          criadoEm: serverTimestamp()
+        });
+        mostrarToast("Badge criada!");
+      }
+      resetarFormBadge();
+      await carregarBadgesAdmin();
+      carregarJogadores();
+    } catch (erro) {
+      console.error("Erro ao salvar badge:", erro);
+      mostrarToast("Erro ao salvar badge. Verifique as regras do Firestore.", "erro");
+    }
+  });
+}
+
+function preencherEdicaoBadge(b) {
+  document.getElementById("badge-id-edit").value = b.id;
+  document.getElementById("badge-nome").value = b.nome || "";
+  document.getElementById("badge-sessoes").value = b.sessoesMinimas ?? 0;
+  document.getElementById("badge-desc").value = b.desc || "";
+  document.getElementById("badge-lore").value = b.lore || "";
+  inputBadgeArquivo.value = "";
+  inputBadgeBase64.value = b.imagem || "";
+
+  if (b.imagem) {
+    previewBadgeImg.src = b.imagem;
+    previewBadgeImg.classList.remove("hidden");
+  } else {
+    previewBadgeImg.classList.add("hidden");
+  }
+
+  formBadgeTitulo.textContent = `Editando Badge: ${b.nome}`;
+  btnCancelarBadgeEdit.classList.remove("hidden");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function resetarFormBadge() {
+  formBadge.reset();
+  document.getElementById("badge-id-edit").value = "";
+  inputBadgeBase64.value = "";
+  previewBadgeImg.classList.add("hidden");
+  formBadgeTitulo.textContent = "Criar Nova Badge";
+  btnCancelarBadgeEdit.classList.add("hidden");
+}
+
+if (btnCancelarBadgeEdit) {
+  btnCancelarBadgeEdit.addEventListener("click", resetarFormBadge);
 }
