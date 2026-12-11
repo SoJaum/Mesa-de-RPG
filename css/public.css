@@ -503,3 +503,155 @@
 .badge-duracao.oneshot { border-color: #3b82f6; color: #93c5fd; }
 .badge-duracao.curta   { border-color: #a855f7; color: #d8b4fe; }
 .badge-duracao.longa   { border-color: #e04657; color: #fca5a5; }
+
+/* Rodapé e Termos */
+.footer-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.footer-disclaimer {
+  max-width: 760px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+  opacity: 0.85;
+}
+
+.footer-links {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.footer-link-btn,
+.link-inline {
+  background: none;
+  border: none;
+  color: var(--accent-hover);
+  font-size: inherit;
+  font-family: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+}
+
+.footer-link-btn:hover,
+.link-inline:hover {
+  color: var(--text);
+}
+
+.termos-check-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.termos-check-box input[type="checkbox"] {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
+/* Modal de Termos com rolagem */
+.modal-termos-content {
+  max-width: 600px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.termos-body {
+  overflow-y: auto;
+  padding-right: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.termos-body h4 {
+  color: var(--text);
+  font-size: 0.96rem;
+  margin-bottom: 4px;
+}
+
+.termos-body ul {
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.termos-body strong {
+  color: var(--text);
+}
+
+/* Tela de Pagamento Pix no Modal */
+.pix-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+}
+
+.pix-aviso {
+  background: rgba(201, 59, 75, 0.12);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.pix-aviso strong {
+  display: block;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.pix-valor-info {
+  font-size: 1rem;
+  color: var(--text-muted);
+}
+
+.pix-valor-info strong {
+  color: var(--online);
+  font-size: 1.15rem;
+}
+
+.pix-qrcode {
+  width: 190px;
+  height: 190px;
+  object-fit: contain;
+  background: #fff;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+
+.pix-chave-group {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.pix-chave-group input {
+  flex: 1;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  color: var(--text);
+  font-size: 0.85rem;
+}

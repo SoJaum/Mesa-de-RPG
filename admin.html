@@ -50,6 +50,7 @@
         <button class="tab-btn" data-tab="tab-custom">Pedidos Custom</button>
         <button class="tab-btn" data-tab="tab-jogadores">Jogadores</button>
         <button class="tab-btn" data-tab="tab-badges">Badges</button>
+        <button class="tab-btn" data-tab="tab-financeiro">Financeiro</button>
       </div>
 
       <!-- ABA 1: MESAS -->
@@ -239,6 +240,40 @@
         <h3 style="margin-bottom: 16px;">Badges Criadas</h3>
         <div id="admin-lista-badges" class="admin-list">
           <p class="status-msg">Carregando badges...</p>
+        </div>
+      </section>
+
+      <!-- ABA 7: FINANCEIRO -->
+      <section id="tab-financeiro" class="tab-content hidden">
+        <div class="custom-box" style="margin-bottom: 24px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px;">
+            <h2>Relatório de Ganhos</h2>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <input type="month" id="filtro-mes-financeiro" style="background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px;" />
+              <button type="button" class="btn btn-outline" id="btn-limpar-mes-fin">Ver Todos</button>
+              <button type="button" class="btn btn-primary" id="btn-exportar-csv">Exportar CSV</button>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px;">
+            <div class="admin-card" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+              <span class="status-msg">Total no Período</span>
+              <strong id="fin-total-periodo" style="font-size: 1.4rem; color: var(--online);">R$ 0,00</strong>
+            </div>
+            <div class="admin-card" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+              <span class="status-msg">Total Acumulado</span>
+              <strong id="fin-total-geral" style="font-size: 1.4rem;">R$ 0,00</strong>
+            </div>
+            <div class="admin-card" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+              <span class="status-msg">Pagamentos Registrados</span>
+              <strong id="fin-qtd-registros" style="font-size: 1.4rem;">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <h3 style="margin-bottom: 16px;">Histórico de Entradas</h3>
+        <div id="admin-lista-financeiro" class="admin-list">
+          <p class="status-msg">Carregando registros...</p>
         </div>
       </section>
     </main>

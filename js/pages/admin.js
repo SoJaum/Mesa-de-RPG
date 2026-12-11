@@ -26,6 +26,8 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+const EMAIL_MESTRE = "contato.jaumdev@gmail.com";
+
 const telaLogin = document.getElementById("tela-login");
 const painelAdmin = document.getElementById("painel-admin");
 const formMesa = document.getElementById("form-mesa");
@@ -58,7 +60,6 @@ function comprimirImagemBadge(arquivo, maxTamanho = 200, qualidade = 0.85) {
 
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        // WebP mantém transparência do PNG e fica bem leve
         resolve(canvas.toDataURL("image/webp", qualidade));
       };
       img.onerror = reject;
@@ -105,8 +106,6 @@ inputArquivoImg.addEventListener("change", async (e) => {
   }
 });
 
-const EMAIL_MESTRE = "contato.jaumdev@gmail.com";
-
 // === AUTH ===
 onAuthStateChanged(auth, (user) => {
   if (user && user.email.toLowerCase() === EMAIL_MESTRE) {
@@ -118,7 +117,6 @@ onAuthStateChanged(auth, (user) => {
     telaLogin.classList.remove("hidden");
     painelAdmin.classList.add("hidden");
 
-    // Se alguém logado como jogador tentar abrir o admin.html
     if (user) {
       mostrarToast("Acesso restrito. Esta conta não tem permissão de Mestre.", "erro");
     }
@@ -163,6 +161,7 @@ async function carregarTudo() {
   carregarPedidosCustom();
   carregarJogadores();
   carregarSistemasAdmin();
+  carregarFinanceiro();
 }
 
 // === 1. MESAS ===
@@ -332,37 +331,90 @@ async function carregarFila() {
       return;
     }
 
+    const agora = Date.now();
+
     snap.forEach((docSnap) => {
       const i = docSnap.data();
+      const status = i.status || "pendente";
+      const expirada = status === "pendente" && i.expiraEm && agora > i.expiraEm;
+      const horasRestantes = i.expiraEm ? Math.max(0, Math.ceil((i.expiraEm - agora) / (1000 * 60 * 60))) : 0;
+
+      let statusBadge = "";
+      if (status === "confirmado") {
+        statusBadge = `<span class="badge-mini" style="color: var(--online); border-color: var(--online);">Pago / Confirmado</span>`;
+      } else if (expirada) {
+        statusBadge = `<span class="badge-mini" style="color: var(--accent-hover);">Expirada (+24h)</span>`;
+      } else {
+        statusBadge = `<span class="badge-mini" style="color: #eab308;">Aguardando Pix (${horasRestantes}h restantes)</span>`;
+      }
+
       const item = document.createElement("div");
-      item.className = "admin-card";
+      item.className = `admin-card ${expirada ? "inativa" : ""}`;
       item.innerHTML = `
         <div>
           <strong>${i.jogadorNome}</strong> → <span class="badge-mini">${i.mesaNome}</span>
+          ${statusBadge}
           <span class="badge-mini">${i.ehConvidado ? "Convidado" : "Conta Registrada"}</span>
-          ${i.usarCreditoGratis ? `<span class="badge-mini" style="color: var(--online);">Quer usar Sessão Grátis</span>` : ""}
+          ${i.usarCreditoGratis ? `<span class="badge-mini" style="color: var(--online);">Sessão Grátis</span>` : ""}
           <p class="status-msg">Contato: ${i.contato} | Disponibilidade: ${i.disponibilidade}</p>
           ${i.observacoes ? `<p class="status-msg">Obs: ${i.observacoes}</p>` : ""}
         </div>
         <div class="admin-card-actions">
-          ${i.userId ? `<button class="btn btn-success btn-confirmar">Confirmar Sessão (+1)</button>` : ""}
-          <button class="btn btn-outline btn-remover">Remover</button>
+          ${status === "pendente" && !expirada ? `<button class="btn btn-primary btn-bater-martelo">Confirmar Pagamento</button>` : ""}
+          ${i.userId && status === "confirmado" ? `<button class="btn btn-success btn-confirmar">Concluir Sessão (+1)</button>` : ""}
+          <button class="btn btn-outline btn-remover">${expirada ? "Limpar" : "Cancelar / Liberar Vaga"}</button>
         </div>
       `;
 
+      // Bater o martelo (confirma a vaga de vez e lança no financeiro)
+      const btnMartelo = item.querySelector(".btn-bater-martelo");
+      if (btnMartelo) {
+        btnMartelo.addEventListener("click", async () => {
+          if (!confirm(`Confirmar pagamento e travar a vaga de ${i.jogadorNome}?`)) return;
+          await updateDoc(doc(db, "inscricoes", docSnap.id), { status: "confirmado" });
+          if (i.reservaId) {
+            await updateDoc(doc(db, "reservas", i.reservaId), { status: "confirmado" });
+          }
+
+          const hoje = new Date();
+          const mesAno = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
+          const valorFinal = i.usarCreditoGratis ? 0 : Number(i.valor || 0);
+
+          await addDoc(collection(db, "financeiro"), {
+            jogadorNome: i.jogadorNome,
+            mesaNome: i.mesaNome,
+            sistema: i.mesaSistema || "RPG",
+            valor: valorFinal,
+            tipo: i.usarCreditoGratis ? "Sessão Grátis" : "Pix",
+            dataFormatada: hoje.toLocaleDateString("pt-BR"),
+            mesAno,
+            criadoEm: serverTimestamp()
+          });
+
+          mostrarToast("Vaga confirmada e registrada no financeiro!");
+          carregarFila();
+          carregarFinanceiro();
+        });
+      }
+
+      // Concluir sessão jogada (+1 fidelidade) e liberar vaga
       const btnConfirmar = item.querySelector(".btn-confirmar");
       if (btnConfirmar) {
         btnConfirmar.addEventListener("click", async () => {
           if (!confirm(`Confirmar que ${i.jogadorNome} jogou "${i.mesaNome}"?`)) return;
           await registrarSessaoConcluida(i.userId, i.mesaNome, i.mesaSistema, i.usarCreditoGratis);
           await deleteDoc(doc(db, "inscricoes", docSnap.id));
+          if (i.reservaId) await deleteDoc(doc(db, "reservas", i.reservaId));
           carregarFila();
         });
       }
 
+      // Cancelar ou limpar (libera a vaga imediatamente)
       item.querySelector(".btn-remover").addEventListener("click", async () => {
-        if (!confirm("Remover esta inscrição?")) return;
+        if (!confirm("Remover esta inscrição e liberar a vaga?")) return;
         await deleteDoc(doc(db, "inscricoes", docSnap.id));
+        if (i.reservaId) await deleteDoc(doc(db, "reservas", i.reservaId));
+        mostrarToast("Inscrição removida e vaga liberada.");
         carregarFila();
       });
 
@@ -789,4 +841,115 @@ function resetarFormBadge() {
 
 if (btnCancelarBadgeEdit) {
   btnCancelarBadgeEdit.addEventListener("click", resetarFormBadge);
+}
+
+// === 8. FINANCEIRO E EXPORTAÇÃO CSV ===
+let registrosFinanceiros = [];
+const listaFinEl = document.getElementById("admin-lista-financeiro");
+const inputFiltroMesFin = document.getElementById("filtro-mes-financeiro");
+const btnLimparMesFin = document.getElementById("btn-limpar-mes-fin");
+const btnExportarCsv = document.getElementById("btn-exportar-csv");
+
+async function carregarFinanceiro() {
+  if (!listaFinEl) return;
+  try {
+    const q = query(collection(db, "financeiro"), orderBy("criadoEm", "desc"));
+    const snap = await getDocs(q);
+    registrosFinanceiros = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    renderizarFinanceiro();
+  } catch (erro) {
+    console.error("Erro ao carregar financeiro:", erro);
+    listaFinEl.innerHTML = `<p class="status-msg">Erro ao carregar dados financeiros.</p>`;
+  }
+}
+
+function obterRegistrosFiltrados() {
+  const mesSelecionado = inputFiltroMesFin?.value || "";
+  if (!mesSelecionado) return registrosFinanceiros;
+  return registrosFinanceiros.filter((r) => r.mesAno === mesSelecionado);
+}
+
+function renderizarFinanceiro() {
+  if (!listaFinEl) return;
+
+  const filtrados = obterRegistrosFiltrados();
+  const totalPeriodo = filtrados.reduce((acc, r) => acc + Number(r.valor || 0), 0);
+  const totalGeral = registrosFinanceiros.reduce((acc, r) => acc + Number(r.valor || 0), 0);
+
+  document.getElementById("fin-total-periodo").textContent = formatarMoeda(totalPeriodo);
+  document.getElementById("fin-total-geral").textContent = formatarMoeda(totalGeral);
+  document.getElementById("fin-qtd-registros").textContent = filtrados.length;
+
+  listaFinEl.innerHTML = "";
+  if (filtrados.length === 0) {
+    listaFinEl.innerHTML = `<p class="status-msg">Nenhum pagamento registrado neste período.</p>`;
+    return;
+  }
+
+  filtrados.forEach((r) => {
+    const item = document.createElement("div");
+    item.className = "admin-card";
+    item.innerHTML = `
+      <div>
+        <strong>${r.jogadorNome}</strong> → <span class="badge-mini">${r.mesaNome}</span>
+        <span class="badge-mini">${r.sistema}</span>
+        <span class="badge-mini" style="color: ${r.tipo === "Pix" ? "var(--online)" : "var(--text-muted)"};">${r.tipo}</span>
+        <p class="status-msg">Data: ${r.dataFormatada || "-"} | Valor: <strong>${formatarMoeda(r.valor)}</strong></p>
+      </div>
+      <div class="admin-card-actions">
+        <button class="btn btn-outline btn-excluir-fin">Excluir</button>
+      </div>
+    `;
+
+    item.querySelector(".btn-excluir-fin").addEventListener("click", async () => {
+      if (!confirm(`Remover este registro financeiro de ${r.jogadorNome}?`)) return;
+      await deleteDoc(doc(db, "financeiro", r.id));
+      mostrarToast("Registro removido.");
+      carregarFinanceiro();
+    });
+
+    listaFinEl.appendChild(item);
+  });
+}
+
+if (inputFiltroMesFin) {
+  inputFiltroMesFin.addEventListener("change", renderizarFinanceiro);
+}
+
+if (btnLimparMesFin) {
+  btnLimparMesFin.addEventListener("click", () => {
+    if (inputFiltroMesFin) inputFiltroMesFin.value = "";
+    renderizarFinanceiro();
+  });
+}
+
+if (btnExportarCsv) {
+  btnExportarCsv.addEventListener("click", () => {
+    const dados = obterRegistrosFiltrados();
+    if (dados.length === 0) {
+      mostrarToast("Não há registros para exportar.", "erro");
+      return;
+    }
+
+    const cabecalho = ["Data", "Jogador", "Mesa", "Sistema", "Tipo", "Valor (R$)"];
+    const linhas = dados.map((r) => [
+      r.dataFormatada || "",
+      `"${(r.jogadorNome || "").replace(/"/g, '""')}"`,
+      `"${(r.mesaNome || "").replace(/"/g, '""')}"`,
+      `"${(r.sistema || "").replace(/"/g, '""')}"`,
+      r.tipo || "Pix",
+      Number(r.valor || 0).toFixed(2).replace(".", ",")
+    ]);
+
+    const csv = "\uFEFF" + [cabecalho.join(";"), ...linhas.map((l) => l.join(";"))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+    const sufixo = inputFiltroMesFin?.value || "completo";
+    a.href = url;
+    a.download = `financeiro-mesas-${sufixo}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
 }

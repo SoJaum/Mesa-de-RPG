@@ -9,16 +9,21 @@ import {
   getDoc,
   addDoc,
   doc,
-  updateDoc,
-  increment,
   query,
   where,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+// Configurações de Pix e Reserva
+const CHAVE_PIX = "5d1afc69-335c-42d4-b40e-80f44273fdaa";
+const SEU_WHATSAPP = "5541997534886";
+const TEMPO_RESERVA_MS = 24 * 60 * 60 * 1000;
+
 // Estado
 let todasAsMesas = [];
 let todosOsSistemas = [...SISTEMAS];
+let reservasAtivas = [];
+let mesaSelecionadaAtual = null;
 let mapaBadges = {};
 let filtroAtual = "Todos";
 let filtroSistema = "Todos";
@@ -49,10 +54,8 @@ async function carregarSistemasBanco() {
     const snap = await getDocs(collection(db, "sistemas"));
     const mapa = new Map();
 
-    // Carrega primeiro os padrões do sistemas.js
     SISTEMAS.forEach((s) => mapa.set(s.nome.toLowerCase(), s));
 
-    // Adiciona ou sobrescreve com os cadastrados no painel admin
     snap.forEach((docSnap) => {
       const s = docSnap.data();
       if (s.nome) mapa.set(s.nome.trim().toLowerCase(), s);
@@ -191,9 +194,23 @@ onAuthStateChanged(auth, async (user) => {
 // === 3. CARREGAR MESAS E FILTROS ===
 async function carregarMesas() {
   try {
-    const q = query(collection(db, "mesas"), where("ativa", "==", true));
-    const snapshot = await getDocs(q);
-    todasAsMesas = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const qMesas = query(collection(db, "mesas"), where("ativa", "==", true));
+    const [snapMesas, snapReservas] = await Promise.all([
+      getDocs(qMesas),
+      getDocs(collection(db, "reservas"))
+    ]);
+
+    const agora = Date.now();
+    reservasAtivas = snapReservas.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .filter((r) => r.status === "confirmado" || (r.status === "pendente" && r.expiraEm > agora));
+
+    todasAsMesas = snapMesas.docs.map((d) => {
+      const data = d.data();
+      const ocupadas = reservasAtivas.filter((r) => r.mesaId === d.id).length;
+      return { id: d.id, ...data, filaCount: ocupadas };
+    });
+
     renderizarSistemas();
     renderizarMesas();
   } catch (erro) {
@@ -258,7 +275,6 @@ function renderizarSistemas() {
     listaSistemasEl.appendChild(btn);
   });
 
-  // Mostra a descrição do sistema selecionado no filtro
   if (sistemaDescFiltroEl) {
     if (filtroSistema !== "Todos") {
       const info = buscarSistemaAtivo(filtroSistema);
@@ -378,6 +394,10 @@ document.querySelectorAll(".filtro-btn").forEach((btn) => {
 
 // === 4. MODAL DE INSCRIÇÃO ===
 function abrirModal(mesa) {
+  mesaSelecionadaAtual = mesa;
+  formInscricao.classList.remove("hidden");
+  document.getElementById("etapa-pix").classList.add("hidden");
+
   document.getElementById("inscricao-mesa-id").value = mesa.id;
   document.getElementById("inscricao-mesa-nome").value = mesa.nome;
   document.getElementById("inscricao-mesa-sistema").value = mesa.sistema;
@@ -407,6 +427,8 @@ function abrirModal(mesa) {
 
 function fecharModal() {
   modal.classList.add("hidden");
+  formInscricao.classList.remove("hidden");
+  document.getElementById("etapa-pix").classList.add("hidden");
   formInscricao.reset();
 }
 
@@ -424,34 +446,79 @@ formInscricao.addEventListener("submit", async (e) => {
   const mesaId = document.getElementById("inscricao-mesa-id").value;
 
   try {
-    await updateDoc(doc(db, "mesas", mesaId), { filaCount: increment(1) });
+    const usarCredito = document.getElementById("usar-credito-gratis").checked;
+    const expiraEm = Date.now() + TEMPO_RESERVA_MS;
+    const nomeJogador = document.getElementById("jogador-nome").value.trim();
 
+    // 1. Cria a reserva pública (sem dados pessoais) que trava a vaga por 24h
+    const reservaRef = await addDoc(collection(db, "reservas"), {
+      mesaId,
+      status: "pendente",
+      expiraEm
+    });
+
+    // 2. Cria a inscrição completa para o Mestre
     await addDoc(collection(db, "inscricoes"), {
       mesaId,
+      reservaId: reservaRef.id,
       mesaNome: document.getElementById("inscricao-mesa-nome").value,
       mesaSistema: document.getElementById("inscricao-mesa-sistema").value,
+      valor: mesaSelecionadaAtual?.valor || 0,
       userId: usuarioLogado ? usuarioLogado.uid : null,
       ehConvidado: !usuarioLogado,
-      usarCreditoGratis: document.getElementById("usar-credito-gratis").checked,
-      jogadorNome: document.getElementById("jogador-nome").value.trim(),
+      usarCreditoGratis: usarCredito,
+      status: "pendente",
+      expiraEm,
+      aceiteTermos: true,
+      jogadorNome: nomeJogador,
       contato: document.getElementById("jogador-contato").value.trim(),
       disponibilidade: document.getElementById("jogador-disponibilidade").value.trim(),
       observacoes: document.getElementById("jogador-obs").value.trim(),
       criadoEm: serverTimestamp()
     });
 
-    mostrarToast("Inscrição confirmada! Você entrou na fila.");
-    fecharModal();
     carregarMesas();
+
+    if (usarCredito) {
+      mostrarToast("Vaga reservada com sessão grátis! Aguarde a confirmação do Mestre.");
+      fecharModal();
+    } else {
+      const nomeMesa = mesaSelecionadaAtual?.nome || "Mesa de RPG";
+      const msgWpp = encodeURIComponent(
+        `Olá! Acabei de fazer o Pix para a mesa "${nomeMesa}" (Jogador: ${nomeJogador}). Segue o comprovante:`
+      );
+
+      const btnWpp = document.getElementById("btn-enviar-comprovante-wpp");
+      if (btnWpp) {
+  btnWpp.href = `https://api.whatsapp.com/send?phone=${SEU_WHATSAPP}&text=${msgWpp}`;
+}
+
+      document.getElementById("pix-valor-texto").textContent = formatarMoeda(mesaSelecionadaAtual?.valor || 0);
+      document.getElementById("pix-chave-input").value = CHAVE_PIX;
+
+      formInscricao.classList.add("hidden");
+      document.getElementById("etapa-pix").classList.remove("hidden");
+      mostrarToast("Vaga pré-reservada por 24h! Faça o Pix para confirmar.");
+    }
   } catch (erro) {
     console.error("Erro na inscrição:", erro);
-    mostrarToast("Não foi possível entrar na fila (ela pode ter acabado de lotar).", "erro");
-    carregarMesas();
+    mostrarToast("Não foi possível reservar a vaga.", "erro");
   } finally {
     btn.disabled = false;
     btn.textContent = "Confirmar Inscrição na Fila";
   }
 });
+
+document.getElementById("btn-copiar-pix")?.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(CHAVE_PIX);
+    mostrarToast("Chave Pix copiada!");
+  } catch {
+    mostrarToast("Copie a chave manualmente no campo.", "erro");
+  }
+});
+
+document.getElementById("btn-fechar-pix")?.addEventListener("click", fecharModal);
 
 // === 5. PEDIDO DE MESA CUSTOM ===
 formCustom.addEventListener("submit", async (e) => {
@@ -462,6 +529,7 @@ formCustom.addEventListener("submit", async (e) => {
 
   try {
     await addDoc(collection(db, "pedidos_custom"), {
+      aceiteTermos: true,
       responsavel: document.getElementById("custom-nome").value.trim(),
       contato: document.getElementById("custom-contato").value.trim(),
       sistema: document.getElementById("custom-sistema").value.trim(),
@@ -482,6 +550,29 @@ formCustom.addEventListener("submit", async (e) => {
     btn.textContent = "Enviar Pedido de Mesa Custom";
   }
 });
+
+// === 6. MODAL DE TERMOS E SEGURANÇA ===
+const modalTermos = document.getElementById("modal-termos");
+
+function abrirModalTermos() {
+  if (modalTermos) modalTermos.classList.remove("hidden");
+}
+
+function fecharModalTermos() {
+  if (modalTermos) modalTermos.classList.add("hidden");
+}
+
+document.querySelectorAll(".btn-abrir-termos").forEach((btn) => {
+  btn.addEventListener("click", abrirModalTermos);
+});
+
+if (modalTermos) {
+  document.getElementById("fechar-modal-termos")?.addEventListener("click", fecharModalTermos);
+  document.getElementById("btn-ok-termos")?.addEventListener("click", fecharModalTermos);
+  modalTermos.addEventListener("click", (e) => {
+    if (e.target === modalTermos) fecharModalTermos();
+  });
+}
 
 async function iniciarHome() {
   await carregarSistemasBanco();

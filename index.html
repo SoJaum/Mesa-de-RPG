@@ -114,6 +114,16 @@
           </div>
 
           <div class="full-width">
+            <label class="termos-check-box">
+              <input type="checkbox" id="custom-aceite-termos" required />
+              <span>
+                Li e concordo com os
+                <button type="button" class="link-inline btn-abrir-termos">Termos de Uso, Reembolso e Regras de Conduta</button>.
+              </span>
+            </label>
+          </div>
+
+          <div class="full-width">
             <button type="submit" class="btn btn-primary full-btn" id="btn-enviar-custom">
               Enviar Pedido de Mesa Custom
             </button>
@@ -123,9 +133,16 @@
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container">
-      <a href="./admin.html">Área do Mestre</a>
+  <<footer class="site-footer">
+    <div class="container footer-content">
+      <p class="footer-disclaimer">
+        Serviço independente de narração e mestragem de RPG. Todos os nomes, sistemas, logotipos e marcas citados pertencem aos seus respectivos criadores e editoras, sem qualquer vínculo ou afiliação oficial.
+      </p>
+      <div class="footer-links">
+        <button type="button" class="footer-link-btn btn-abrir-termos">Termos de Uso, Reembolso &amp; Segurança</button>
+        <span>•</span>
+        <a href="./admin.html">Área do Mestre</a>
+      </div>
     </div>
   </footer>
 
@@ -166,10 +183,92 @@
           <span id="texto-usar-credito">Usar 1 sessão grátis nesta mesa</span>
         </label>
 
+        <label class="termos-check-box">
+          <input type="checkbox" id="inscricao-aceite-termos" required />
+          <span>
+            Li e concordo com os
+            <button type="button" class="link-inline btn-abrir-termos">Termos de Uso, Reembolso e Regras de Conduta</button>.
+          </span>
+        </label>
+
         <button type="submit" class="btn btn-primary full-btn" id="btn-enviar-inscricao">
           Confirmar Inscrição na Fila
         </button>
       </form>
+      <!-- ETAPA 2: PAGAMENTO PIX (APARECE APÓS ENVIAR A INSCRIÇÃO) -->
+      <div id="etapa-pix" class="pix-box hidden">
+        <div class="pix-aviso">
+          <strong>Vaga pré-reservada por 24 horas!</strong>
+          <p>Faça o Pix abaixo e envie o comprovante no WhatsApp/Discord para o Mestre confirmar sua vaga.</p>
+        </div>
+
+        <div class="pix-valor-info">
+          Valor da sessão: <strong id="pix-valor-texto">R$ 0,00</strong>
+        </div>
+
+        <img id="pix-qrcode-img" src="./assets/img/pix-qrcode.png" alt="QR Code Pix" class="pix-qrcode" />
+
+        <div class="pix-chave-group">
+          <input type="text" id="pix-chave-input" readonly />
+          <button type="button" class="btn btn-primary" id="btn-copiar-pix">Copiar Chave</button>
+        </div>
+        <div class="pix-contato-acoes" style="width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 4px;">
+          <a id="btn-enviar-comprovante-wpp" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-success full-btn">
+  Enviar Comprovante no WhatsApp
+</a>
+          <small class="status-msg">Ou envie no Discord: <strong>@turtlef14</strong></small>
+        </div>
+
+        <button type="button" class="btn btn-outline full-btn" id="btn-fechar-pix" style="margin-top: 12px;">
+          Já paguei / Fechar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE TERMOS, REGRAS E SEGURANÇA -->
+  <div id="modal-termos" class="modal hidden">
+    <div class="modal-content modal-termos-content">
+      <button class="modal-close" id="fechar-modal-termos">&times;</button>
+      <h3>Termos de Uso, Regras &amp; Segurança</h3>
+      <p class="modal-subtitle">Leia atentamente antes de reservar sua vaga ou solicitar uma mesa.</p>
+
+      <div class="termos-body">
+        <section>
+          <h4>1. Direitos Autorais e Não Afiliação</h4>
+          <p>O valor cobrado refere-se exclusivamente ao serviço de preparação, organização e narração (mestragem) das sessões de RPG. Este site não possui vínculo oficial com editoras ou detentores de direitos dos sistemas listados, tampouco comercializa ou distribui livros, PDFs ou materiais protegidos por direitos autorais.</p>
+        </section>
+
+        <section>
+          <h4>2. Faltas, Cancelamentos e Reembolsos</h4>
+          <ul>
+            <li><strong>Reserva de vaga:</strong> O pagamento confirma a reserva da sua vaga na data e horário combinados.</li>
+            <li><strong>Cancelamento pelo jogador:</strong> Avisos com pelo menos <strong>24h de antecedência</strong> permitem remarcação ou crédito para outra sessão. Faltas sem aviso prévio ou cancelamentos em cima da hora não dão direito a reembolso, pois a vaga permaneceu bloqueada.</li>
+            <li><strong>Cancelamento pelo Mestre:</strong> Caso o Mestre precise cancelar por imprevisto, o jogador poderá escolher entre reagendamento ou estorno integral do valor da sessão.</li>
+            <li><strong>Direito de arrependimento:</strong> Garantido em até 7 dias após o pagamento, desde que a sessão contratada ainda não tenha sido realizada.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h4>3. Conduta e Programa de Fidelidade</h4>
+          <ul>
+            <li><strong>Convivência:</strong> Não são tolerados assédio, discriminação, preconceito ou desrespeito aos participantes. Violações graves resultam em remoção imediata da mesa, sem reembolso da sessão em andamento (valores de sessões futuras já pagas são devolvidos proporcionalmente).</li>
+            <li><strong>Sessão Grátis:</strong> Os créditos acumulados a cada 5 sessões jogadas são pessoais, intransferíveis e válidos para qualquer mesa aberta pelo Mestre.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h4>4. Classificação Etária e Segurança em Mesa</h4>
+          <ul>
+            <li><strong>Idade mínima:</strong> Algumas campanhas abordam terror, violência e temas maduros. Jogadores menores de 18 anos só podem participar mediante <strong>autorização expressa de um responsável legal</strong>.</li>
+            <li><strong>Ferramentas de segurança:</strong> Todas as mesas utilizam ferramentas de segurança (como Linhas e Véus e Cartão X) para garantir um ambiente confortável e respeitoso para todo o grupo.</li>
+          </ul>
+        </section>
+      </div>
+
+      <button type="button" class="btn btn-primary full-btn" id="btn-ok-termos" style="margin-top: 16px;">
+        Entendi
+      </button>
     </div>
   </div>
 
