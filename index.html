@@ -60,6 +60,8 @@
       </p>
     <div class="footer-links">
         <button type="button" class="footer-link-btn btn-abrir-termos">Termos de Uso, Reembolso &amp; Segurança</button>
+        <span>•</span>
+        <button type="button" class="footer-link-btn btn-abrir-creditos">Créditos</button>
       </div>
     </div>
   </footer>
@@ -108,6 +110,31 @@
 
       <button type="button" class="btn btn-primary full-btn" id="btn-ok-termos" style="margin-top: 16px;">
         Entendi
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL DE CRÉDITOS -->
+  <div id="modal-creditos" class="modal hidden">
+    <div class="modal-content modal-redes-content">
+      <button class="modal-close" id="fechar-modal-creditos">&times;</button>
+
+      <div class="redes-header">
+        <span class="redes-tag">✦ Sobre o Projeto</span>
+        <h3>Desenvolvido por Jaum</h3>
+        <p class="modal-subtitle">Plataforma independente de mesas, eventos e fidelidade para mestres de RPG.</p>
+      </div>
+
+      <div class="termos-body" style="text-align: center; margin-bottom: 16px;">
+        <p>
+          Idealizado e programado por <strong>João Pedro (SoJaum)</strong> — Game Designer, programador e narrador de RPG.
+        </p>
+      </div>
+
+      <div id="creditos-links-dinamicos" class="redes-grid"></div>
+
+      <button type="button" class="btn btn-primary full-btn" id="btn-ok-creditos" style="margin-top: 16px;">
+        Fechar
       </button>
     </div>
   </div>

@@ -3,6 +3,7 @@ import { listarMestresAtivos, obterConfigFidelidade } from "../core/mestres.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { listarEventosAtivos, formatarDataEvento } from "../core/eventos.js";
+import { mostrarToast } from "../core/ui.js";
 
 const gridMestresEl = document.getElementById("grid-mestres");
 const inputBusca = document.getElementById("busca-mestre");
@@ -94,6 +95,8 @@ async function iniciarHub() {
     (async () => {
       todosOsMestres = await listarMestresAtivos();
       renderizarMestres();
+      const perfilJaum = todosOsMestres.find((m) => m.id === "jaum");
+      renderizarCreditos(perfilJaum);
     })()
   ]);
 }
@@ -114,6 +117,24 @@ if (modalTermos) {
   });
   modalTermos.addEventListener("click", (e) => {
     if (e.target === modalTermos) modalTermos.classList.add("hidden");
+  });
+}
+// === MODAL DE CRÉDITOS ===
+const modalCreditos = document.getElementById("modal-creditos");
+
+document.querySelectorAll(".btn-abrir-creditos").forEach((btn) => {
+  btn.addEventListener("click", () => modalCreditos?.classList.remove("hidden"));
+});
+
+if (modalCreditos) {
+  document.getElementById("fechar-modal-creditos")?.addEventListener("click", () => {
+    modalCreditos.classList.add("hidden");
+  });
+  document.getElementById("btn-ok-creditos")?.addEventListener("click", () => {
+    modalCreditos.classList.add("hidden");
+  });
+  modalCreditos.addEventListener("click", (e) => {
+    if (e.target === modalCreditos) modalCreditos.classList.add("hidden");
   });
 }
 
@@ -155,5 +176,77 @@ async function carregarEventosHub() {
     gridEventos.appendChild(card);
   });
 }
+
+function renderizarCreditos(mestreJaum) {
+  const container = document.getElementById("creditos-links-dinamicos");
+  if (!container) return;
+
+  const itens = [];
+
+  // 1. GitHub (fixo)
+  itens.push(`
+    <a href="https://github.com/SoJaum" target="_blank" rel="noopener noreferrer" class="rede-card rede-discord">
+      <div class="rede-info">
+        <div><strong>GitHub</strong><span>github.com/SoJaum • Projetos e código</span></div>
+      </div>
+      <span class="rede-arrow">↗</span>
+    </a>
+  `);
+
+  // 2. Link para sua página de Mestre
+  if (mestreJaum) {
+    itens.push(`
+      <a href="./mestre.html?m=${encodeURIComponent(mestreJaum.id)}" class="rede-card rede-itch">
+        <div class="rede-info">
+          <div><strong>Minhas Mesas de RPG</strong><span>Ver perfil e mesas ${mestreJaum.nome || "do Jaum"}</span></div>
+        </div>
+        <span class="rede-arrow">↗</span>
+      </a>
+    `);
+  }
+
+  // 3. WhatsApp puxado do seu perfil de Mestre
+  if (mestreJaum?.whatsapp) {
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const baseUrlWpp = isMobile
+      ? "https://api.whatsapp.com/send"
+      : "https://web.whatsapp.com/send";
+    const wppLimpo = mestreJaum.whatsapp.replace(/\D/g, "");
+
+    itens.push(`
+      <a href="${baseUrlWpp}?phone=${wppLimpo}" target="_blank" rel="noopener noreferrer" class="rede-card rede-wpp">
+        <div class="rede-info">
+          <div><strong>WhatsApp</strong><span>Falar direto comigo</span></div>
+        </div>
+        <span class="rede-arrow">↗</span>
+      </a>
+    `);
+  }
+
+  // 4. Discord puxado do seu perfil de Mestre
+  if (mestreJaum?.discord) {
+    itens.push(`
+      <button type="button" id="btn-copiar-discord-cred" class="rede-card rede-discord">
+        <div class="rede-info">
+          <div><strong>Discord</strong><span>${mestreJaum.discord} • Clique para copiar</span></div>
+        </div>
+        <span class="rede-pill">Copiar</span>
+      </button>
+    `);
+  }
+
+  container.innerHTML = itens.join("");
+
+  document.getElementById("btn-copiar-discord-cred")?.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(mestreJaum.discord);
+      mostrarToast(`Discord (${mestreJaum.discord}) copiado!`);
+    } catch {
+      mostrarToast(`Discord: ${mestreJaum.discord}`);
+    }
+  });
+}
+
+
 
 iniciarHub();
