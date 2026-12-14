@@ -200,6 +200,22 @@ tabAdminPrimeiro?.addEventListener("click", () => {
   tabAdminEntrar?.classList.remove("active");
 });
 
+// === LINK DE CONVITE (PREENCHE PRIMEIRO ACESSO AUTOMATICAMENTE) ===
+const paramsUrl = new URLSearchParams(window.location.search);
+const emailConvite = paramsUrl.get("convite");
+
+if (emailConvite) {
+  modoPrimeiroAcesso = true;
+  tabAdminPrimeiro?.classList.add("active");
+  tabAdminEntrar?.classList.remove("active");
+
+  const inputEmailLogin = document.getElementById("login-email");
+  const inputSenhaLogin = document.getElementById("login-senha");
+
+  if (inputEmailLogin) inputEmailLogin.value = emailConvite.trim().toLowerCase();
+  if (inputSenhaLogin) inputSenhaLogin.focus();
+}
+
 document.getElementById("form-login").addEventListener("submit", async (e) => {
   e.preventDefault();
   const email = document.getElementById("login-email").value.trim().toLowerCase();
@@ -1076,18 +1092,23 @@ async function carregarCheckboxesSistemas() {
   const marcados = new Set((mestreLogado.sistemas || []).map((n) => n.toLowerCase()));
   container.innerHTML = "";
 
-  Array.from(nomes)
-    .sort()
-    .forEach((nome) => {
-      const label = document.createElement("label");
-      label.className = "badge-mini";
-      label.style.cssText = "display:inline-flex; align-items:center; gap:6px; padding:6px 10px; cursor:pointer;";
-      label.innerHTML = `
-        <input type="checkbox" class="check-sis-mestre" value="${nome}" ${marcados.has(nome.toLowerCase()) ? "checked" : ""} />
-        <span>${nome}</span>
-      `;
-      container.appendChild(label);
-    });
+  const listaOrdenada = Array.from(nomes).sort();
+
+  listaOrdenada.forEach((nome) => {
+    const label = document.createElement("label");
+    label.className = "badge-mini";
+    label.style.cssText = "display:inline-flex; align-items:center; gap:6px; padding:6px 10px; cursor:pointer;";
+    label.innerHTML = `
+      <input type="checkbox" class="check-sis-mestre" value="${nome}" ${marcados.has(nome.toLowerCase()) ? "checked" : ""} />
+      <span>${nome}</span>
+    `;
+    container.appendChild(label);
+  });
+
+  const datalist = document.getElementById("lista-sistemas-datalist");
+  if (datalist) {
+    datalist.innerHTML = listaOrdenada.map((n) => `<option value="${n}"></option>`).join("");
+  }
 }
 
 async function carregarMinhaPagina() {
@@ -1123,6 +1144,7 @@ async function carregarMinhaPagina() {
   }
 
   await carregarCheckboxesSistemas();
+  renderizarCurriculoAdmin();
 }
 
 formPerfilMestre?.addEventListener("submit", async (e) => {
@@ -1187,6 +1209,7 @@ async function carregarMestresAdmin() {
         <p class="status-msg">Login: ${m.email}</p>
       </div>
       <div class="admin-card-actions">
+        <button type="button" class="btn btn-primary btn-copiar-convite">Copiar Convite</button>
         <a href="./mestre.html?m=${encodeURIComponent(m.id)}" target="_blank" class="btn btn-outline">Abrir Página</a>
         <button class="btn btn-outline btn-toggle-mestre">${m.ativo ? "Desativar" : "Ativar"}</button>
       </div>
@@ -1195,6 +1218,18 @@ async function carregarMestresAdmin() {
     item.querySelector(".btn-toggle-mestre").addEventListener("click", async () => {
       await updateDoc(doc(db, "mestres", m.id), { ativo: !m.ativo });
       carregarMestresAdmin();
+    });
+
+    item.querySelector(".btn-copiar-convite").addEventListener("click", async () => {
+      const baseUrl = `${window.location.origin}${window.location.pathname}`;
+      const linkConvite = `${baseUrl}?convite=${encodeURIComponent(m.email)}`;
+
+      try {
+        await navigator.clipboard.writeText(linkConvite);
+        mostrarToast(`Link de convite de ${m.nome} copiado!`);
+      } catch {
+        prompt("Copie o link de convite abaixo:", linkConvite);
+      }
     });
 
     listaMestresAdminEl.appendChild(item);
@@ -1465,3 +1500,102 @@ function resetarFormEvento() {
 }
 
 btnCancelarEvEdit?.addEventListener("click", resetarFormEvento);
+
+// === 12. CURRÍCULO DE SESSÕES NARRADAS ===
+const formCurriculo = document.getElementById("form-curriculo-mestre");
+const listaCurriculoEl = document.getElementById("admin-lista-curriculo");
+const totalNarradasEl = document.getElementById("admin-total-narradas");
+
+function calcularTotalNarradas(mapa) {
+  return Object.values(mapa || {}).reduce((acc, n) => acc + Number(n || 0), 0);
+}
+
+async function salvarCurriculoMestre(novoMapa) {
+  const total = calcularTotalNarradas(novoMapa);
+  await updateDoc(doc(db, "mestres", mestreLogado.id), {
+    curriculoSistemas: novoMapa,
+    sessoesNarradas: total
+  });
+  mestreLogado.curriculoSistemas = novoMapa;
+  mestreLogado.sessoesNarradas = total;
+  renderizarCurriculoAdmin();
+}
+
+function renderizarCurriculoAdmin() {
+  if (!listaCurriculoEl || !mestreLogado) return;
+
+  const curriculo = mestreLogado.curriculoSistemas || {};
+  const total = calcularTotalNarradas(curriculo);
+  if (totalNarradasEl) totalNarradasEl.textContent = total;
+
+  const entradas = Object.entries(curriculo)
+    .filter(([, qtd]) => Number(qtd) > 0)
+    .sort((a, b) => b[1] - a[1]);
+
+  listaCurriculoEl.innerHTML = "";
+  if (entradas.length === 0) {
+    listaCurriculoEl.innerHTML = `<p class="status-msg">Nenhuma sessão registrada ainda.</p>`;
+    return;
+  }
+
+  entradas.forEach(([sistema, qtd]) => {
+    const item = document.createElement("div");
+    item.className = "admin-card";
+    item.innerHTML = `
+      <div>
+        <strong>${sistema}</strong>
+        <span class="badge-mini">${qtd} ${qtd === 1 ? "sessão" : "sessões"}</span>
+      </div>
+      <div class="admin-card-actions">
+        <button type="button" class="btn btn-outline btn-curr-mais">+1</button>
+        <button type="button" class="btn btn-outline btn-curr-menos">-1</button>
+        <button type="button" class="btn btn-outline btn-curr-del">Remover</button>
+      </div>
+    `;
+
+    item.querySelector(".btn-curr-mais").addEventListener("click", async () => {
+      const novo = { ...curriculo, [sistema]: Number(qtd) + 1 };
+      await salvarCurriculoMestre(novo);
+      mostrarToast(`+1 sessão em ${sistema}!`);
+    });
+
+    item.querySelector(".btn-curr-menos").addEventListener("click", async () => {
+      const novo = { ...curriculo };
+      if (Number(qtd) <= 1) delete novo[sistema];
+      else novo[sistema] = Number(qtd) - 1;
+      await salvarCurriculoMestre(novo);
+    });
+
+    item.querySelector(".btn-curr-del").addEventListener("click", async () => {
+      if (!confirm(`Remover "${sistema}" do seu currículo?`)) return;
+      const novo = { ...curriculo };
+      delete novo[sistema];
+      await salvarCurriculoMestre(novo);
+      mostrarToast("Sistema removido do currículo.");
+    });
+
+    listaCurriculoEl.appendChild(item);
+  });
+}
+
+formCurriculo?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!mestreLogado) return;
+
+  const sistema = document.getElementById("curr-sistema").value.trim();
+  const qtd = Math.max(1, Number(document.getElementById("curr-qtd").value) || 1);
+  if (!sistema) return;
+
+  const atual = { ...(mestreLogado.curriculoSistemas || {}) };
+  atual[sistema] = Number(atual[sistema] || 0) + qtd;
+
+  try {
+    await salvarCurriculoMestre(atual);
+    mostrarToast(`+${qtd} ${qtd === 1 ? "sessão registrada" : "sessões registradas"} em ${sistema}!`);
+    formCurriculo.reset();
+    document.getElementById("curr-qtd").value = 1;
+  } catch (erro) {
+    console.error("Erro ao salvar currículo:", erro);
+    mostrarToast("Erro ao registrar sessão.", "erro");
+  }
+});

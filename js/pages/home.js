@@ -100,6 +100,30 @@ function aplicarPerfilDoMestre(m) {
       : "";
   }
 
+  const currBox = document.getElementById("mestre-curriculo-box");
+  if (currBox) {
+    const curriculo = m.curriculoSistemas || {};
+    const entradas = Object.entries(curriculo)
+      .filter(([, qtd]) => Number(qtd) > 0)
+      .sort((a, b) => b[1] - a[1]);
+    const total = Number(m.sessoesNarradas || 0);
+
+    if (total > 0) {
+      currBox.innerHTML = `
+        <span class="badge-mini" style="border-color: var(--accent); color: var(--text); font-weight: 700;">
+          🎲 ${total} ${total === 1 ? "sessão narrada" : "sessões narradas"}
+        </span>
+        ${entradas
+          .slice(0, 6)
+          .map(([sis, qtd]) => `<span class="badge-mini">${sis}: <strong>${qtd}</strong></span>`)
+          .join("")}
+      `;
+      currBox.classList.remove("hidden");
+    } else {
+      currBox.classList.add("hidden");
+    }
+  }
+
   renderizarModalRedes(m);
 }
 

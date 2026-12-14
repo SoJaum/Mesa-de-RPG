@@ -394,6 +394,37 @@
               <button type="submit" class="btn btn-primary full-btn">Salvar Minha Página &amp; Pix</button>
             </div>
           </form>
+          <div class="custom-box" style="margin-top: 24px;">
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+    <div>
+      <h3>Currículo de Mesas Narradas</h3>
+      <p class="status-msg">Registre suas sessões (inclusive antigas) para exibir como portfólio na sua página.</p>
+    </div>
+    <span class="badge-mini" style="font-size: 0.95rem; padding: 6px 12px;">
+      Total: <strong id="admin-total-narradas">0</strong> sessões
+    </span>
+  </div>
+
+  <form id="form-curriculo-mestre" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 18px;">
+    <div class="input-group" style="flex: 2; min-width: 180px; margin: 0;">
+      <label for="curr-sistema">Sistema *</label>
+      <input type="text" id="curr-sistema" list="lista-sistemas-datalist" placeholder="Ex: Ordem Paranormal, D&D 5e..." required />
+      <datalist id="lista-sistemas-datalist"></datalist>
+    </div>
+
+    <div class="input-group" style="width: 110px; margin: 0;">
+      <label for="curr-qtd">Qtd. Sessões</label>
+      <input type="number" id="curr-qtd" min="1" value="1" required />
+    </div>
+
+    <button type="submit" class="btn btn-primary">+ Registrar</button>
+  </form>
+
+  <div id="admin-lista-curriculo" class="admin-list">
+    <p class="status-msg">Nenhuma sessão registrada ainda.</p>
+  </div>
+</div>
+
         </div>
       </section>
 

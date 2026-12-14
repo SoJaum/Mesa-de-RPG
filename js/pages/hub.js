@@ -57,6 +57,11 @@ function renderizarMestres(termo = "") {
         <div>
           <h3>${m.nome}</h3>
           <span class="card-mestre-sub">${m.modalidades || "Online & Presencial"}</span>
+          ${
+            m.sessoesNarradas > 0
+              ? `<div style="margin-top: 4px;"><span class="badge-mini">🎲 ${m.sessoesNarradas} ${m.sessoesNarradas === 1 ? "sessão narrada" : "sessões narradas"}</span></div>`
+              : ""
+          }
         </div>
       </div>
 
