@@ -123,18 +123,18 @@ function formatarTempoRestante(expiraEm) {
   return `Expira em ${horas}h ${minutos}min`;
 }
 
-function abrirModalPixPerfil(reserva, mestre, valor) {
-  document.getElementById("pix-perfil-titulo").textContent = reserva.mesaNome || "Pagamento via Pix";
-  document.getElementById("pix-perfil-mestre").textContent = `Mestre: ${mestre.nome || reserva.mestreId || "-"}`;
-  document.getElementById("pix-perfil-tempo").textContent = formatarTempoRestante(reserva.expiraEm);
+function abrirModalPixPerfil(inscricao, mestre, valor) {
+  document.getElementById("pix-perfil-titulo").textContent = inscricao.mesaNome || "Pagamento via Pix";
+  document.getElementById("pix-perfil-mestre").textContent = `Mestre: ${mestre.nome || inscricao.mestreId || "-"}`;
+  document.getElementById("pix-perfil-tempo").textContent = formatarTempoRestante(inscricao.expiraEm);
   document.getElementById("pix-perfil-valor").textContent = formatarMoeda(valor);
 
   const inputChave = document.getElementById("pix-perfil-chave");
-  inputChave.value = mestre.pixChave || "Chave não cadastrada — fale com o mestre";
+  inputChave.value = mestre.chavePix || "Chave não cadastrada — fale com o mestre";
 
   const qrImg = document.getElementById("pix-perfil-qr");
-  if (mestre.pixQrCode) {
-    qrImg.src = mestre.pixQrCode;
+  if (mestre.qrCodePix) {
+    qrImg.src = mestre.qrCodePix;
     qrImg.classList.remove("hidden");
   } else {
     qrImg.classList.add("hidden");
@@ -146,7 +146,7 @@ function abrirModalPixPerfil(reserva, mestre, valor) {
     const base = isMobile ? "https://api.whatsapp.com/send" : "https://web.whatsapp.com/send";
     const wppLimpo = mestre.whatsapp.replace(/\D/g, "");
     const msg = encodeURIComponent(
-      `Olá! Segue o comprovante do Pix da minha reserva na mesa "${reserva.mesaNome}" (${formatarMoeda(valor)}).`
+      `Olá! Segue o comprovante do Pix da minha reserva na mesa "${inscricao.mesaNome}" (${formatarMoeda(valor)}).`
     );
     btnWpp.href = `${base}?phone=${wppLimpo}&text=${msg}`;
     btnWpp.classList.remove("hidden");
@@ -161,7 +161,7 @@ async function carregarMinhasReservas(uid, mapaMestres) {
   if (!listaReservasEl) return;
 
   try {
-    const q = query(collection(db, "reservas"), where("usuarioId", "==", uid));
+    const q = query(collection(db, "inscricoes"), where("userId", "==", uid));
     const snap = await getDocs(q);
 
     if (snap.empty) {
@@ -169,12 +169,11 @@ async function carregarMinhasReservas(uid, mapaMestres) {
       return;
     }
 
-    const reservas = snap.docs
+    const inscricoes = snap.docs
       .map((d) => ({ id: d.id, ...d.data() }))
       .sort((a, b) => (b.expiraEm || 0) - (a.expiraEm || 0));
 
-    // Busca apenas mestres que eventualmente não estejam ativos no mapaMestres
-    const faltantes = [...new Set(reservas.map((r) => r.mestreId).filter((id) => id && !mapaMestres[id]))];
+    const faltantes = [...new Set(inscricoes.map((r) => r.mestreId).filter((id) => id && !mapaMestres[id]))];
     if (faltantes.length > 0) {
       await Promise.all(
         faltantes.map(async (mId) => {
@@ -187,7 +186,7 @@ async function carregarMinhasReservas(uid, mapaMestres) {
     const agora = Date.now();
     listaReservasEl.innerHTML = "";
 
-    reservas.forEach((r) => {
+    inscricoes.forEach((r) => {
       const mestre = mapaMestres[r.mestreId] || {};
       const pendenteAtiva = r.status === "pendente" && (r.expiraEm || 0) > agora;
       const expirada = r.status === "pendente" && (r.expiraEm || 0) <= agora;
@@ -197,7 +196,7 @@ async function carregarMinhasReservas(uid, mapaMestres) {
       if (expirada) statusLabel = "Expirada";
       if (r.status === "cancelado") statusLabel = "Cancelada";
 
-      const valorExibir = r.valorTotal ?? r.valor ?? 0;
+      const valorExibir = Number(r.valor || 0);
 
       const card = document.createElement("div");
       card.className = "admin-card";
@@ -211,7 +210,7 @@ async function carregarMinhasReservas(uid, mapaMestres) {
         </div>
         <div class="admin-card-actions">
           ${
-            pendenteAtiva
+            pendenteAtiva && valorExibir > 0
               ? `<button type="button" class="btn btn-primary btn-ver-pix">Ver Pix / Pagar</button>`
               : ""
           }
