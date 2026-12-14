@@ -14,6 +14,7 @@ import {
 } from "../core/mestres.js";
 import { mostrarToast, formatarMoeda } from "../core/ui.js";
 import {
+  createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
   onAuthStateChanged
@@ -183,26 +184,57 @@ onAuthStateChanged(auth, async (user) => {
   carregarTudo();
 });
 
+let modoPrimeiroAcesso = false;
+const tabAdminEntrar = document.getElementById("tab-admin-entrar");
+const tabAdminPrimeiro = document.getElementById("tab-admin-primeiro");
+
+tabAdminEntrar?.addEventListener("click", () => {
+  modoPrimeiroAcesso = false;
+  tabAdminEntrar.classList.add("active");
+  tabAdminPrimeiro?.classList.remove("active");
+});
+
+tabAdminPrimeiro?.addEventListener("click", () => {
+  modoPrimeiroAcesso = true;
+  tabAdminPrimeiro.classList.add("active");
+  tabAdminEntrar?.classList.remove("active");
+});
+
 document.getElementById("form-login").addEventListener("submit", async (e) => {
   e.preventDefault();
   const email = document.getElementById("login-email").value.trim().toLowerCase();
   const senha = document.getElementById("login-senha").value;
 
   try {
-    await signInWithEmailAndPassword(auth, email, senha);
+    if (modoPrimeiroAcesso) {
+      const autorizado = await buscarMestrePorEmail(email);
+      if (!autorizado) {
+        mostrarToast("Este e-mail ainda não foi autorizado como Mestre.", "erro");
+        return;
+      }
+
+      await createUserWithEmailAndPassword(auth, email, senha);
+      mostrarToast("Conta de Mestre ativada com sucesso!");
+    } else {
+      await signInWithEmailAndPassword(auth, email, senha);
+    }
     e.target.reset();
   } catch (erro) {
     console.error("Erro Login Admin:", erro.code, erro.message);
-    mostrarToast(`Erro no login: ${erro.code}`, "erro");
+    if (erro.code === "auth/email-already-in-use") {
+      mostrarToast("Esse e-mail já tem conta! Use a aba 'Já tenho conta'.", "erro");
+    } else {
+      mostrarToast(`Erro no login: ${erro.code}`, "erro");
+    }
   }
 });
 
 document.getElementById("btn-logout").addEventListener("click", () => signOut(auth));
 
 // === ABAS ===
-document.querySelectorAll(".tab-btn").forEach((btn) => {
+document.querySelectorAll("#painel-admin .tab-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
-    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll("#painel-admin .tab-btn").forEach((b) => b.classList.remove("active"));
     document.querySelectorAll(".tab-content").forEach((c) => c.classList.add("hidden"));
     btn.classList.add("active");
     document.getElementById(btn.dataset.tab).classList.remove("hidden");

@@ -269,6 +269,14 @@ async function carregarPerfil(uid) {
       mapaMestres[m.id] = m;
     });
 
+    const emailAtual = (auth.currentUser?.email || "").toLowerCase();
+const ehMestre =
+  emailAtual === "contato.jaumdev@gmail.com" ||
+  listaMestres.some((m) => (m.email || "").toLowerCase() === emailAtual);
+
+const btnIrAdmin = document.getElementById("btn-ir-admin");
+if (btnIrAdmin) btnIrAdmin.classList.toggle("hidden", !ehMestre);
+
     // Carrega reservas e botão de Pix usando o mesmo mapaMestres
     carregarMinhasReservas(uid, mapaMestres);
 
