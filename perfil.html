@@ -77,12 +77,52 @@
         <div id="lista-badges" class="badges-grid"></div>
       </div>
 
+      <section class="section" id="sec-minhas-reservas">
+  <div class="section-header">
+    <h2>Minhas Reservas &amp; Pagamentos</h2>
+  </div>
+  <div id="lista-minhas-reservas" class="admin-list">
+    <p class="status-msg">Carregando suas reservas...</p>
+  </div>
+</section>
+
       <div class="custom-box">
         <h3 style="margin-bottom: 12px;">Histórico de Sessões</h3>
         <div id="lista-historico" class="admin-list"></div>
       </div>
     </section>
   </main>
+
+  <!-- MODAL PIX NO PERFIL -->
+<div id="modal-pix-perfil" class="modal hidden">
+  <div class="modal-content">
+    <button class="modal-close" id="fechar-modal-pix-perfil">&times;</button>
+    <h3 id="pix-perfil-titulo">Pagamento via Pix</h3>
+    <p class="modal-subtitle" id="pix-perfil-mestre"></p>
+
+    <div class="pix-box">
+      <div class="pix-aviso">
+        <strong>Pré-reserva ativa</strong>
+        <span id="pix-perfil-tempo"></span>
+      </div>
+
+      <div class="pix-valor-info">
+        Valor: <strong id="pix-perfil-valor">R$ 0,00</strong>
+      </div>
+
+      <img id="pix-perfil-qr" class="pix-qrcode hidden" alt="QR Code Pix" />
+
+      <div class="pix-chave-group">
+        <input type="text" id="pix-perfil-chave" readonly />
+        <button type="button" id="btn-copiar-pix-perfil" class="btn btn-primary">Copiar</button>
+      </div>
+
+      <a id="btn-wpp-pix-perfil" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline full-btn hidden">
+        Enviar Comprovante no WhatsApp
+      </a>
+    </div>
+  </div>
+</div>
 
   <div id="toast" class="toast hidden"></div>
   <script type="module" src="./js/pages/perfil.js"></script>
