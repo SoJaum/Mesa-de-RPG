@@ -161,17 +161,35 @@ async function carregarMinhasReservas(uid, mapaMestres) {
   if (!listaReservasEl) return;
 
   try {
-    const q = query(collection(db, "reservas"), where("usuarioId", "==", uid));
-    const snap = await getDocs(q);
+    const emailUsuario = auth.currentUser?.email?.toLowerCase() || "";
 
-    if (snap.empty) {
+    const consultas = [
+      getDocs(query(collection(db, "reservas"), where("usuarioId", "==", uid))),
+      getDocs(query(collection(db, "reservas"), where("jogadorUid", "==", uid))),
+      getDocs(query(collection(db, "reservas"), where("uid", "==", uid)))
+    ];
+
+    if (emailUsuario) {
+      consultas.push(
+        getDocs(query(collection(db, "reservas"), where("email", "==", emailUsuario)))
+      );
+    }
+
+    const resultados = await Promise.all(consultas);
+    const mapaUnico = new Map();
+
+    resultados.forEach((snap) => {
+      snap.forEach((d) => mapaUnico.set(d.id, { id: d.id, ...d.data() }));
+    });
+
+    const reservas = [...mapaUnico.values()].sort(
+      (a, b) => (b.expiraEm || 0) - (a.expiraEm || 0)
+    );
+
+    if (reservas.length === 0) {
       listaReservasEl.innerHTML = `<p class="status-msg">Você ainda não tem nenhuma reserva registrada.</p>`;
       return;
     }
-
-    const reservas = snap.docs
-      .map((d) => ({ id: d.id, ...d.data() }))
-      .sort((a, b) => (b.expiraEm || 0) - (a.expiraEm || 0));
 
     // Busca apenas mestres que eventualmente não estejam ativos no mapaMestres
     const faltantes = [...new Set(reservas.map((r) => r.mestreId).filter((id) => id && !mapaMestres[id]))];
@@ -253,8 +271,17 @@ async function carregarPerfil(uid) {
       listarMestresAtivos()
     ]);
 
-    if (!snapUser.exists()) return;
-    const dados = snapUser.data();
+    const dados = snapUser.exists()
+      ? snapUser.data()
+      : {
+          nome: auth.currentUser?.email?.split("@")[0] || "Jogador",
+          contato: "-",
+          sessoesJogadas: 0,
+          creditosGratis: 0,
+          fidelidade: {},
+          badges: [],
+          historico: []
+        };
 
     const mapaMestres = {};
     listaMestres.forEach((m) => {

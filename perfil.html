@@ -58,7 +58,7 @@
       </form>
     </section>
 
-    <section id="dashboard-jogador" class="hidden">
+<section id="dashboard-jogador" class="hidden">
       <div class="custom-box" style="margin-bottom: 24px;">
         <h2 id="perfil-nome">Olá!</h2>
         <p id="perfil-stats" class="status-msg" style="margin-bottom: 18px;"></p>
@@ -69,7 +69,11 @@
         </div>
       </div>
 
-        <p id="creditos-disponiveis" style="color: var(--online); font-weight: 700;"></p>
+      <div class="custom-box" id="sec-minhas-reservas" style="margin-bottom: 24px;">
+        <h3 style="margin-bottom: 12px;">Minhas Reservas &amp; Pagamentos</h3>
+        <div id="lista-minhas-reservas" class="admin-list">
+          <p class="status-msg">Carregando suas reservas...</p>
+        </div>
       </div>
 
       <div class="custom-box" style="margin-bottom: 24px;">
@@ -77,21 +81,11 @@
         <div id="lista-badges" class="badges-grid"></div>
       </div>
 
-      <section class="section" id="sec-minhas-reservas">
-  <div class="section-header">
-    <h2>Minhas Reservas &amp; Pagamentos</h2>
-  </div>
-  <div id="lista-minhas-reservas" class="admin-list">
-    <p class="status-msg">Carregando suas reservas...</p>
-  </div>
-</section>
-
       <div class="custom-box">
         <h3 style="margin-bottom: 12px;">Histórico de Sessões</h3>
         <div id="lista-historico" class="admin-list"></div>
       </div>
     </section>
-  </main>
 
   <!-- MODAL PIX NO PERFIL -->
 <div id="modal-pix-perfil" class="modal hidden">

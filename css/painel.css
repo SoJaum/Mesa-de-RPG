@@ -176,3 +176,64 @@
   font-weight: 600;
   margin-bottom: 16px;
 }
+
+/* Modal Pix no Perfil */
+.pix-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+}
+
+.pix-aviso {
+  width: 100%;
+  background: rgba(201, 59, 75, 0.12);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.pix-aviso strong {
+  display: block;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.pix-valor-info {
+  font-size: 1rem;
+  color: var(--text-muted);
+}
+
+.pix-valor-info strong {
+  color: var(--online);
+  font-size: 1.15rem;
+}
+
+.pix-qrcode {
+  width: 190px;
+  height: 190px;
+  object-fit: contain;
+  background: #fff;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+
+.pix-chave-group {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.pix-chave-group input {
+  flex: 1;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  color: var(--text);
+  font-size: 0.85rem;
+}
